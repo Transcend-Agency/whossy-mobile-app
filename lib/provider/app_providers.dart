@@ -94,17 +94,17 @@ final exploreProvider = ChangeNotifierProxyProvider3<EditProfileNotifier,
     AdvancedSearchNotifier, PreferencesNotifier, ExploreNotifier>(
   create: (_) => ExploreNotifier(),
   update: (_, profileData, advancedSearchPrefs, preferences, explore) {
+    final prefs = preferences.staticOtherPreferences;
     return explore!
       ..saveProfile(profileData.staticProfile)
-      ..saveFilters(
-        advancedSearchPrefs.staticCorePreferences,
-        advancedSearchPrefs.staticOtherPreferences,
-      )
-      // "Popular in my area" uses the Preferences radius, like the deck.
-      ..saveSearchRadius(preferences.staticOtherPreferences?.distance)
-      // Age is one setting: Advanced Search and "In my age range" use the
-      // Preferences age filter.
-      ..saveAgeFilter(preferences.staticOtherPreferences);
+      // Explore reads these itself; a change to any of them reloads the list.
+      ..saveSettings(Object.hash(
+        prefs?.ageRange?['min'],
+        prefs?.ageRange?['max'],
+        prefs?.distance,
+        prefs?.meet,
+        Object.hashAll(advancedSearchPrefs.staticOptions.toDoc().values),
+      ));
   },
 );
 

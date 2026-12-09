@@ -1,128 +1,197 @@
+import 'dart:async';
+import 'dart:developer';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../../edit_profile/model/core_profile.dart';
-import '../../../../preferences/model/core_preferences.dart';
-import '../../../../preferences/model/other_preferences.dart';
-import '../../model/explore_filters.dart';
+import '../../../matching/model/user_profile.dart';
+import '../../model/explore_rules.dart';
 import '../../model/liked_user_profile.dart';
 import '../repository/explore_repository.dart';
 
+/// One card in an Explore list.
+class ExploreItem {
+  final UserProfile profile;
+
+  /// Interests shared with the viewer (shown on Similar interest cards).
+  final int sharedInterests;
+
+  const ExploreItem(this.profile, this.sharedInterests);
+}
+
+/// Explore's selected filter and the list it shows. Lists load when a filter
+/// is picked, on pull to refresh and when the viewer's settings change; they
+/// don't reshuffle while someone scrolls.
 class ExploreNotifier extends ChangeNotifier {
-  final _exploreRepository = ExploreRepository();
+  final _repository = ExploreRepository();
 
   CoreProfile? _profileData;
+  ExploreFilter _filter = ExploreFilter.discover;
+  ExploreList? _list;
+  List<ExploreItem> _items = [];
+  bool _loading = false;
+  bool _loadingMore = false;
+  Object? _error;
+  int _request = 0;
 
-  // Used in filtering
-  CorePreferences? _corePreferences;
-  OtherPreferences? _otherPreferences;
+  Set<String> _likedIds = {};
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _likesSub;
+  String? _likesUid;
 
-  /// The Distance Radius from Preferences (not Advanced Search): it's the
-  /// one radius setting, shared with the swipe deck's "nearby first".
-  int? _searchRadiusMiles;
+  ExploreFilter get filter => _filter;
+  bool get loading => _loading;
+  bool get loadingMore => _loadingMore;
+  Object? get error => _error;
+  bool get hasMore => _list?.hasMore ?? false;
+  ExploreEmptyReason? get emptyReason => _list?.emptyReason;
+  bool get started => _list != null || _loading;
 
-  /// The age filter from Preferences: [_ageRange] when it's switched on
-  /// (Advanced Search uses it, so age is one setting in both places), and
-  /// [_myAgeRange] for "In my age range", which also works while the filter
-  /// is off.
-  Map<String, int>? _ageRange;
-  Map<String, int>? _myAgeRange;
+  List<LikedUserProfile> get profiles => [
+        for (final i in _items)
+          LikedUserProfile(
+            profile: i.profile,
+            isLiked: _likedIds.contains(i.profile.user.uid),
+          ),
+      ];
 
-  Map<String, int>? get myAgeRange => _myAgeRange;
-
-  void saveAgeFilter(OtherPreferences? preferences) {
-    final active = preferences?.ageRange;
-    final mine = preferences?.myAgeRange;
-    if (mapEquals(active, _ageRange) && mapEquals(mine, _myAgeRange)) return;
-    _ageRange = active == null ? null : Map.of(active);
-    _myAgeRange = mine == null ? null : Map.of(mine);
-    notifyListeners();
+  /// Interests [uid] shares with the viewer, for Similar interest cards.
+  int sharedInterestsOf(String? uid) {
+    for (final i in _items) {
+      if (i.profile.user.uid == uid) return i.sharedInterests;
+    }
+    return 0;
   }
 
-  void saveSearchRadius(int? miles) {
-    if (_searchRadiusMiles == miles) return;
-    _searchRadiusMiles = miles;
-    notifyListeners();
-  }
-
-  void saveFilters(CorePreferences? corePrefs, OtherPreferences? otherPrefs) {
-    if (_otherPreferences == otherPrefs && _corePreferences == corePrefs) {
+  /// Keeps the viewer's profile; reloads the list if something that changes
+  /// who appears was edited (who they want to meet, interests, blocks).
+  void saveProfile(CoreProfile? data) {
+    final before = _profileData;
+    _profileData = data;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (data != null && uid != null && uid != _likesUid) _listenToLikes(uid);
+    if (before == null || data == null) {
+      // Called from a provider update during build: load after it.
+      if (data != null && !started) scheduleMicrotask(refresh);
       return;
     }
+    final changed = before.meet != data.meet ||
+        before.gender != data.gender ||
+        !listEquals(before.interests, data.interests) ||
+        !listEquals(before.blockedIds, data.blockedIds);
+    if (changed) scheduleMicrotask(refresh);
+  }
 
-    _otherPreferences = otherPrefs;
-    _corePreferences = corePrefs;
+  Object? _settingsKey;
+
+  /// Reloads the list when a setting that changes who appears is saved: the
+  /// age filter, the distance radius or the Advanced Search options.
+  void saveSettings(Object? key) {
+    final before = _settingsKey;
+    _settingsKey = key;
+    if (before != null && before != key && started) scheduleMicrotask(refresh);
+  }
+
+  void _listenToLikes(String uid) {
+    _likesSub?.cancel();
+    _likesUid = uid;
+    _likesSub = FirebaseFirestore.instance
+        .collection('likes')
+        .where('liker_id', isEqualTo: uid)
+        .snapshots()
+        .listen((snap) {
+      _likedIds = {for (final d in snap.docs) d['liked_id'] as String};
+      notifyListeners();
+    }, onError: (e) => log('Explore likes: $e'));
+  }
+
+  void select(ExploreFilter filter) {
+    if (_filter == filter && _list != null && _error == null) return;
+    _filter = filter;
+    refresh();
+  }
+
+  /// Loads the selected filter's first page.
+  Future<void> refresh() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || _profileData == null) return;
+    final request = ++_request;
+    _loading = true;
+    _error = null;
+    _list = null;
+    _items = [];
     notifyListeners();
+    try {
+      final (list, page) = await _repository.start(
+        _filter,
+        uid: uid,
+        hiddenIds: _profileData?.blockedIds ?? const [],
+      );
+      if (request != _request) return;
+      _list = list;
+      _items = _toItems(list, page);
+    } catch (e, s) {
+      log('Explore: $e', stackTrace: s);
+      if (request == _request) _error = e;
+    } finally {
+      if (request == _request) {
+        _loading = false;
+        notifyListeners();
+      }
+    }
   }
 
-  void saveProfile(CoreProfile? data) {
-    if (_profileData == data) return;
-    _profileData = data;
+  /// Loads the next page, if there is one.
+  Future<void> loadMoreProfiles() async {
+    final list = _list;
+    if (list == null || !list.hasMore || _loading || _loadingMore) return;
+    final request = _request;
+    _loadingMore = true;
     notifyListeners();
+    try {
+      final page = await _repository.nextPage(list);
+      if (request != _request) return;
+      _items = [..._items, ..._toItems(list, page)];
+    } catch (e, s) {
+      log('Explore load more: $e', stackTrace: s);
+    } finally {
+      if (request == _request) {
+        _loadingMore = false;
+        notifyListeners();
+      }
+    }
   }
 
-  Stream<List<LikedUserProfile>> profileStream() {
-    return _exploreRepository.streamFilteredProfiles(
-      filters: _filters,
-      blockedIds: _profileData?.blockedIds ?? [],
-      preferences: _otherPreferences,
-      corePreferences: _corePreferences,
-      interests: _profileData?.interests ?? [],
-      gender: _profileData?.meet ?? 2,
-      latitude: _profileData?.latitude,
-      longitude: _profileData?.longitude,
-      searchRadiusMiles: _searchRadiusMiles,
-      ageRange: _ageRange,
-      myAgeRange: _myAgeRange,
-    );
-  }
+  List<ExploreItem> _toItems(ExploreList list, List<Map<String, dynamic>> page) => [
+        for (final data in page)
+          ExploreItem(
+            UserProfile.fromJson(data),
+            sharedInterestCount(list.ctx.interests, data['interests']),
+          ),
+      ];
 
-  /// C5 — fetch another page for filters that support it; a no-op (capped
-  /// single page) for filters that don't, see ExploreRepository.
-  void loadMoreProfiles() => _exploreRepository.loadMore();
-
-  var _filters = ExploreFilters(filters: {});
-
-  /// Getter for filters
-  ExploreFilters get filters => _filters;
-
-  /// Update filters object entirely
-  void updateFilters(ExploreFilters newFilters) {
-    _exploreRepository.resetPaging();
-    _filters = newFilters;
-    notifyListeners();
-  }
-
-  /// Add or update a single filter
-  void addFilter(Filters filter, dynamic value) {
-    _exploreRepository.resetPaging();
-    _filters = _filters.addFilter(filter, value);
-    notifyListeners();
-  }
-
-  /// Remove a filter
-  void removeFilter(Filters filter) {
-    _exploreRepository.resetPaging();
-    _filters = _filters.removeFilter(filter);
-    notifyListeners();
-  }
-
-  /// Clear all filters
-  void clearFilters() {
-    _filters = ExploreFilters(filters: {});
-    notifyListeners();
-  }
-
-  dynamic getFilter(Filters type) => _filters.filters[type];
-
-  /// Reset all stored values to their defaults
+  /// Reset all stored values to their defaults (on sign-out).
   void reset() {
+    _likesSub?.cancel();
+    _likesSub = null;
+    _likesUid = null;
+    _likedIds = {};
     _profileData = null;
-    _corePreferences = null;
-    _otherPreferences = null;
-    _searchRadiusMiles = null;
-    _ageRange = null;
-    _myAgeRange = null;
-    _filters = ExploreFilters(filters: {});
+    _settingsKey = null;
+    _filter = ExploreFilter.discover;
+    _list = null;
+    _items = [];
+    _loading = false;
+    _loadingMore = false;
+    _error = null;
+    _request++;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _likesSub?.cancel();
+    super.dispose();
   }
 }
