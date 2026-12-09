@@ -60,12 +60,13 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
     });
   }
 
-  void updateOrigin(Country c) {
+  /// Where they live: picked from the list, saved as its two-letter code.
+  void updateResidence(Country c) {
     setState(() {
       origin = c;
-
       countryController.text = c.name;
     });
+    formKey3.currentState?.validate();
   }
 
   /// Switches to the country a number is written for, such as `+234…`, and
@@ -146,10 +147,11 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
   // Save the values to the authentication provider and proceed
   void setValues() {
     final phone =
-        phoneController.text.trim().formatNumber('+${this.country!.phoneCode}');
-    final country = countryController.text.trim();
-
-    signUpProvider.updateAppUser(phoneNumber: phone, countryOfOrigin: country);
+        phoneController.text.trim().formatNumber('+${country!.phoneCode}');
+    signUpProvider.updateAppUser(
+      phoneNumber: phone,
+      countryOfResidence: origin?.countryCode,
+    );
 
     Nav.push(context, const SignUpGenderRoute());
   }
@@ -287,7 +289,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
           Padding(
             padding: EdgeInsets.only(bottom: 6.h),
             child: Text(
-              "Country of origin",
+              "Where do you live?",
               style: TextStyles.fieldHeader,
             ),
           ),
@@ -298,17 +300,23 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
               child: AppTextField(
                 focusNode: countryFocusNode,
                 textController: countryController,
-                hintText: "Select country",
+                hintText: "Choose the country you live in",
+                // Picked from the list only, so it's always a real country.
+                readOnly: true,
+                onTap: () =>
+                    showPicker(showCode: false, onSelect: updateResidence),
                 suffixIcon: GestureDetector(
                   onTap: () =>
-                      showPicker(showCode: false, onSelect: updateOrigin),
+                      showPicker(showCode: false, onSelect: updateResidence),
                   child: Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: dropDownIcon(),
                   ),
                 ),
                 onFieldSubmitted: (_) => validate(),
-                validation: (text) => text?.trim().validateCountry(),
+                validation: (_) => origin == null
+                    ? 'Choose the country you live in'
+                    : null,
               ),
             ),
           ),
