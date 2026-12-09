@@ -1,198 +1,126 @@
 import 'dart:developer';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:whossy_app/feature/home/preferences/data/source/extensions.dart';
-import 'package:whossy_app/feature/home/tabs/explore/data/repository/advanced_search_repository.dart';
-import 'package:whossy_app/provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../../../../constants/index.dart';
-import '../../../../preferences/model/core_preferences.dart';
-import '../../../../preferences/model/filters.dart';
-import '../../../../preferences/model/generic_enum.dart';
-import '../../../../preferences/model/other_preferences.dart';
+import '../../model/explore_rules.dart';
 
-class AdvancedSearchNotifier extends ChangeNotifier
-    implements SearchPreferencesNotifier {
-  final _advancedSearchRepo = AdvancedSearchRepository();
-  CorePreferences? _dynCorePrefs;
-  OtherPreferences? _dynOtherPrefs;
+/// Advanced Search's options (spec: "Explore Filter Cleanup" in the Whossy
+/// vault). The same seven options as the web app, saved once in
+/// advancedSearchPreferences/{uid} under the same field names, so a change on
+/// one app shows on the other. Every option starts at "Any" (null).
+class AdvancedSearchNotifier extends ChangeNotifier {
+  /// Field names older versions used for the same options, or for options
+  /// that were dropped. Saving clears them, so nothing stale is read back.
+  static const _legacyFields = [
+    'meet', 'preference', 'country', 'zodiac', 'education', 'love_language',
+    'family_goal', 'communication_style', 'workout', 'pets', 'dietary',
+    'marital_status', 'height_range', 'weight_range', 'city',
+    'similar_interest', 'has_bio', 'interests', 'age_range',
+  ];
 
-  CorePreferences? _statCorePrefs;
-  OtherPreferences? _statOtherPrefs;
+  AdvancedOptions _saved = AdvancedOptions.none;
+  AdvancedOptions _draft = AdvancedOptions.none;
+  bool _saving = false;
 
-  @override
-  CorePreferences? get selectedItems => _dynCorePrefs;
+  /// The options as saved; Explore reloads when these change.
+  AdvancedOptions get staticOptions => _saved;
+  AdvancedOptions get options => _draft;
+  bool get saving => _saving;
+  bool get hasChanges => !_same(_saved, _draft);
 
-  CorePreferences? get staticCorePreferences => _statCorePrefs;
+  static bool _same(AdvancedOptions a, AdvancedOptions b) =>
+      mapEquals(a.toDoc(), b.toDoc());
 
-  @override
-  OtherPreferences? get otherPreferences => _dynOtherPrefs;
-
-  OtherPreferences? get staticOtherPreferences => _statOtherPrefs;
-
-  @override
-  bool get hasChanges {
-    if (_dynCorePrefs == null ||
-        _statCorePrefs == null ||
-        _dynOtherPrefs == null ||
-        _statOtherPrefs == null) {
-      return false;
-    }
-    bool corePrefs = _dynCorePrefs != _statCorePrefs;
-    bool otherPrefs = _dynOtherPrefs != _statOtherPrefs;
-
-    return corePrefs || otherPrefs;
+  DocumentReference<Map<String, dynamic>>? get _ref {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    return FirebaseFirestore.instance
+        .collection('advancedSearchPreferences')
+        .doc(uid);
   }
 
-  @override
-  void clearValue(Type type) {
-    _dynCorePrefs?.clearValue(type);
-    notifyListeners();
-  }
-
-  @override
-  void clearOther({
-    bool country = false,
-    bool city = false,
-    bool height = false,
-    bool weight = false,
-  }) {
-    _dynOtherPrefs?.clear(
-      country: country,
-      city: city,
-      height: height,
-      weight: weight,
-    );
-    notifyListeners();
-  }
-
-  @override
-  void setValue(GenericEnum value) {
-    _dynCorePrefs?.setValue(value);
-    notifyListeners();
-  }
-
-  @override
-  String getValue(Type type) => _dynCorePrefs?.getValue(type)?.name ?? 'Choose';
-
-  @override
-  GenericEnum? getSelected(Type type) => _dynCorePrefs?.getValue(type);
-
-  void _initializeDefaultValues() {
-    _dynCorePrefs = CorePreferences();
-    _statCorePrefs = CorePreferences();
-    _dynOtherPrefs = OtherPreferences();
-    _statOtherPrefs = OtherPreferences();
-  }
-
-  void resetToStatic() {
-    _dynCorePrefs = CorePreferences.fromJson(_statCorePrefs!.toJson());
-    _dynOtherPrefs = OtherPreferences.fromJson(_statOtherPrefs!.toJson());
-
-    notifyListeners();
-  }
-
-  @override
   Future<void> getMatchingPreferences({
     required void Function(String) showSnackbar,
   }) async {
     try {
-      final data = await _advancedSearchRepo.fetchFilters();
-
-      if (data != null) {
-        _updatePrefs(data);
-
-        return;
-      }
-
-      _initializeDefaultValues();
-    } on FirebaseException catch (e) {
-      handleFirebaseError(e, showSnackbar);
+      final snap = await _ref?.get();
+      _saved = AdvancedOptions.fromDoc(snap?.data());
+      _draft = _saved;
     } catch (e) {
+      log('Advanced Search: $e');
       showSnackbar(AppStrings.errorUnknown);
-      log(e.toString());
     } finally {
       notifyListeners();
     }
   }
 
-  @override
+  /// Changes one option in the draft; null sets it back to "Any".
+  void update({
+    Object? gender = _keep,
+    Object? relationshipPreference = _keep,
+    Object? countryCode = _keep,
+    Object? smoke = _keep,
+    Object? drink = _keep,
+    Object? religion = _keep,
+  }) {
+    T? pick<T>(Object? v, T? current) => identical(v, _keep) ? current : v as T?;
+    _draft = AdvancedOptions(
+      gender: pick<String>(gender, _draft.gender),
+      relationshipPreference: pick<int>(relationshipPreference, _draft.relationshipPreference),
+      countryCode: pick<String>(countryCode, _draft.countryCode),
+      smoke: pick<int>(smoke, _draft.smoke),
+      drink: pick<int>(drink, _draft.drink),
+      religion: pick<int>(religion, _draft.religion),
+    );
+    notifyListeners();
+  }
+
+  /// Every option back to "Any" (saved with [saveFilters]).
+  void resetAll() {
+    _draft = AdvancedOptions.none;
+    notifyListeners();
+  }
+
   Future<void> saveFilters({
     required void Function(String) showSnackbar,
   }) async {
+    final ref = _ref;
+    if (ref == null || !hasChanges) return;
+    _saving = true;
+    notifyListeners();
     try {
-      final coreDiff = _dynCorePrefs?.diff(_statCorePrefs!) ?? {};
-      final otherDiff = _dynOtherPrefs?.diff(_statOtherPrefs!) ?? {};
-
-      if (coreDiff.isEmpty && otherDiff.isEmpty) {
-        return;
-      }
-
-      await _advancedSearchRepo.updateFilters({...coreDiff, ...otherDiff});
-
-      // Once saved, update the static preferences to match the dynamic ones
-      _statCorePrefs = CorePreferences.fromJson(_dynCorePrefs!.toJson());
-      _statOtherPrefs = OtherPreferences.fromJson(_dynOtherPrefs!.toJson());
+      await ref.set({
+        for (final f in _legacyFields) f: FieldValue.delete(),
+        ..._draft.toDoc(),
+      }, SetOptions(merge: true));
+      _saved = _draft;
     } on FirebaseException catch (e) {
       handleFirebaseError(e, showSnackbar);
     } catch (e) {
+      log('Advanced Search save: $e');
       showSnackbar(AppStrings.errorUnknown);
-      log(e.toString());
     } finally {
+      _saving = false;
       notifyListeners();
     }
   }
 
-  void _updatePrefs(Filters filter) {
-    _dynCorePrefs = CorePreferences.fromJson(filter.corePreferences.toJson());
-    _statCorePrefs = CorePreferences.fromJson(_dynCorePrefs!.toJson());
-
-    _dynOtherPrefs =
-        OtherPreferences.fromJson(filter.otherPreferences.toJson());
-
-    _statOtherPrefs = OtherPreferences.fromJson(_dynOtherPrefs!.toJson());
-  }
-
-  @override
-  void updatePreferences({
-    int? meet,
-    bool? similarInterest,
-    bool? hasBio,
-    int? minAge,
-    int? maxAge,
-    int? distance,
-    bool? outreach,
-    List<String>? interests,
-    String? country,
-    String? city,
-    int? minHeight,
-    int? maxHeight,
-    int? minWeight,
-    int? maxWeight,
-  }) {
-    _dynOtherPrefs?.update(
-      meet: meet,
-      similarInterest: similarInterest,
-      hasBio: hasBio,
-      minAge: minAge,
-      maxAge: maxAge,
-      distance: distance,
-      outreach: outreach,
-      interests: interests,
-      country: country,
-      city: city,
-      minHeight: minHeight,
-      maxHeight: maxHeight,
-      minWeight: minWeight,
-      maxWeight: maxWeight,
-    );
-
+  /// Drops unsaved changes.
+  void resetToStatic() {
+    _draft = _saved;
     notifyListeners();
   }
 
+  /// Back to defaults (on sign-out).
   void reset() {
-    _initializeDefaultValues();
+    _saved = AdvancedOptions.none;
+    _draft = AdvancedOptions.none;
+    _saving = false;
     notifyListeners();
   }
 }
+
+const _keep = Object();

@@ -1,116 +1,141 @@
-import 'dart:developer';
-
 import 'package:auto_route/annotations.dart';
+import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:whossy_app/common/components/components.dart';
 
 import '../../../../../common/styles/text_style.dart';
+import '../../../../../common/utils/residence.dart';
 import '../../../../../common/utils/utils.dart';
 import '../../../../../constants/index.dart';
 import '../../../../../provider/provider.dart';
 import '../../../preferences/view/widgets/_.dart';
+import '../model/explore_rules.dart';
 
 typedef _Notifier = AdvancedSearchNotifier;
 
+/// Advanced Search: the same seven options as the web app, each starting at
+/// "Any". Saving shows the results in Explore.
 @RoutePage()
-class AdvancedSearchScreen extends HookWidget {
+class AdvancedSearchScreen extends StatefulWidget {
   const AdvancedSearchScreen({super.key});
 
   @override
+  State<AdvancedSearchScreen> createState() => _AdvancedSearchScreenState();
+}
+
+class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // The options may have been changed on the web app since this app
+    // started, so read them again each time the screen opens.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context
+          .read<_Notifier>()
+          .getMatchingPreferences(showSnackbar: (m) => showSnackbar(m, context));
+    });
+  }
+
+  static const _genderLabels = {
+    null: 'Same as my profile',
+    'Male': 'Men',
+    'Female': 'Women',
+    'Everyone': 'Everyone',
+  };
+
+  @override
   Widget build(BuildContext context) {
-    final notifier = useMemoized(() => context.read<_Notifier>());
+    final search = context.watch<_Notifier>();
     // The age section edits the Preferences age filter (one setting in both
     // places), so this screen saves and discards it with its own changes.
-    final preferences = useMemoized(() => context.read<PreferencesNotifier>());
-    final hasSave = useState<bool>(false);
+    final preferences = context.watch<PreferencesNotifier>();
+    final o = search.options;
+    final hasChanges = search.hasChanges || preferences.hasChanges;
 
-    Future<void> saveAll() async {
+    Future<void> showResults() async {
       void onError(String msg) => showSnackbar(msg, context);
-      await notifier.saveFilters(showSnackbar: onError);
+      await search.saveFilters(showSnackbar: onError);
       await preferences.saveFilters(showSnackbar: onError);
-    }
-
-    onSaveChanges() async {
-      await saveAll();
-
       if (!context.mounted) return;
-
+      context.read<ExploreNotifier>().select(ExploreFilter.advancedSearch);
       Navigator.of(context).pop();
     }
 
-    // void onTap() {
-    //   showSaveSearchSheet(context: context);
-    // }
+    Future<void> pick<T>(String title, List<(T?, String)> choices, T? current,
+        void Function(T?) onPicked) async {
+      final picked = await showModalBottomSheet<(T?, String)>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(20.w, 0, 20.w, 8.h),
+                child: Text(title, style: TextStyles.boldPrefText),
+              ),
+              for (final c in choices)
+                ListTile(
+                  title: Text(c.$2),
+                  trailing: c.$1 == current ? const Icon(Icons.check) : null,
+                  onTap: () => Navigator.of(sheetContext).pop(c),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (picked != null) onPicked(picked.$1);
+    }
 
-    Future<void> onPopInvoked(bool didPop) async {
-      if (!didPop && hasSave.value) {
-        bool? result = await showConfirmationDialog(
-          yes: 'Continue',
+    List<(int?, String)> anyPlus(List<String> labels) =>
+        [(null, 'Any'), for (var i = 0; i < labels.length; i++) (i, labels[i])];
+
+    String label(List<String> labels, int? v) =>
+        v == null || v >= labels.length ? 'Any' : labels[v];
+
+    final relLabels = [for (final p in Preference.values) p.name];
+    final smokeLabels = [for (final s in Smoke.values) s.name];
+    final drinkLabels = [for (final d in Drink.values) d.name];
+    final religionLabels = [for (final r in Religion.values) r.name];
+
+    return PopScope(
+      canPop: !hasChanges,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final discard = await showConfirmationDialog(
+          yes: 'Discard',
           no: 'Save',
           headerImage: Image.asset(AppAssets.caution, height: 100),
           context,
-          title: 'Caution',
-          content: contentText(
-              "You have unsaved changes. Are you sure you want to exit without saving?"),
+          title: 'Unsaved changes',
+          content: contentText('Save your search options before leaving?'),
         );
-
-        if (result == null || !context.mounted) {
-          log('The result was null');
-          return;
-        }
-
-        if (!result) {
-          await onSaveChanges();
-        }
-
-        if (context.mounted && result) {
-          notifier.resetToStatic();
-          // Only when there's something to undo: resetToStatic needs the
-          // preferences to have loaded.
+        if (discard == null || !context.mounted) return;
+        if (discard) {
+          search.resetToStatic();
           if (preferences.hasChanges) preferences.resetToStatic();
           Navigator.of(context).pop();
+        } else {
+          await showResults();
         }
-      }
-    }
-
-    void onSaveTap() => saveAll();
-
-    return PopScope(
-      canPop: !hasSave.value,
-      onPopInvokedWithResult: (didPop, _) => onPopInvoked(didPop),
+      },
       child: AppScaffold(
         useScrollView: true,
         appBar: CustomAppBar(
           addBarHeight: 4,
-          title: 'Advanced search',
-          onPop: hasSave.value ? () async => await onPopInvoked(false) : null,
-          action: Selector2<_Notifier, PreferencesNotifier, bool>(
-            selector: (_, search, prefs) =>
-                search.hasChanges || prefs.hasChanges,
-            builder: (_, save, __) {
-              if (hasSave.value != save) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  hasSave.value = save;
-                });
-              }
-              return save
-                  ? Padding(
-                      padding: EdgeInsets.only(right: 10.w),
-                      child: TextButton(
-                        onPressed: onSaveTap,
-                        child: Text(
-                          'Save',
-                          style: TextStyles.boldPrefText.copyWith(
-                            color: AppColors.saveColor,
-                          ),
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink();
-            },
+          title: 'Advanced Search',
+          action: Padding(
+            padding: EdgeInsets.only(right: 10.w),
+            child: TextButton(
+              onPressed: search.options.isEmpty ? null : search.resetAll,
+              child: Text(
+                'Reset',
+                style: TextStyles.boldPrefText.copyWith(color: AppColors.saveColor),
+              ),
+            ),
           ),
         ),
         body: Column(
@@ -120,17 +145,77 @@ class AdvancedSearchScreen extends HookWidget {
               padding: EdgeInsets.symmetric(vertical: 8.h),
               child: const AgeFilterComponent(standalone: true),
             ),
+            const AppDivider(),
+            Container(
+              color: AppColors.inputBackGround,
+              padding: EdgeInsets.symmetric(horizontal: 14.r),
+              child: Column(
+                children: [
+                  PreferenceTile(
+                    text: 'Gender',
+                    trailing: _genderLabels[o.gender] ?? 'Same as my profile',
+                    onTap: () => pick<String>(
+                      'Gender',
+                      [for (final e in _genderLabels.entries) (e.key, e.value)],
+                      o.gender,
+                      (v) => search.update(gender: v),
+                    ),
+                  ),
+                  PreferenceTile(
+                    text: 'Relationship preference',
+                    trailing: label(relLabels, o.relationshipPreference),
+                    onTap: () => pick<int>('Relationship preference', anyPlus(relLabels),
+                        o.relationshipPreference, (v) => search.update(relationshipPreference: v)),
+                  ),
+                  PreferenceTile(
+                    text: 'Where they live',
+                    trailing: countryNameForCode(o.countryCode) ?? 'Any',
+                    onClear: o.countryCode == null ? null : () => search.update(countryCode: null),
+                    onTap: () => showCountryPicker(
+                      context: context,
+                      useSafeArea: true,
+                      moveAlongWithKeyboard: true,
+                      showPhoneCode: false,
+                      countryListTheme: AppTheme().countryListTheme(),
+                      onSelect: (c) => search.update(countryCode: c.countryCode),
+                    ),
+                  ),
+                  PreferenceTile(
+                    text: 'Smoking',
+                    trailing: label(smokeLabels, o.smoke),
+                    onTap: () => pick<int>('Smoking', anyPlus(smokeLabels), o.smoke,
+                        (v) => search.update(smoke: v)),
+                  ),
+                  PreferenceTile(
+                    text: 'Drinking',
+                    trailing: label(drinkLabels, o.drink),
+                    onTap: () => pick<int>('Drinking', anyPlus(drinkLabels), o.drink,
+                        (v) => search.update(drink: v)),
+                  ),
+                  PreferenceTile(
+                    text: 'Religion',
+                    trailing: label(religionLabels, o.religion),
+                    showDivider: false,
+                    onTap: () => pick<int>('Religion', anyPlus(religionLabels), o.religion,
+                        (v) => search.update(religion: v)),
+                  ),
+                ],
+              ),
+            ),
+            const AppDivider(),
             Padding(
-              padding: EdgeInsets.only(bottom: 8.h),
-              child: const MeetComponent<_Notifier>(),
+              padding: EdgeInsets.fromLTRB(16.w, 10.h, 16.w, 0),
+              child: Text(
+                'Gender here only changes Advanced Search. Everyone shown still wants to meet someone of your gender.',
+                style: TextStyles.prefText.copyWith(fontSize: 12, color: AppColors.hintTextColor),
+              ),
             ),
             Padding(
-              padding: EdgeInsets.only(bottom: 8.h),
-              child: const InterestBioComponent<_Notifier>(),
-            ),
-            Padding(
-              padding: EdgeInsets.only(bottom: 8.h),
-              child: const ExtrasComponent<_Notifier>(),
+              padding: EdgeInsets.fromLTRB(16.w, 20.h, 16.w, 20.h),
+              child: AppButton(
+                onPress: search.saving ? null : showResults,
+                text: 'Show results',
+              ),
             ),
           ],
         ),
