@@ -10,7 +10,6 @@ import 'package:whossy_app/feature/home/tabs/explore/view/widgets/search/search_
 
 import '../../../../../../common/utils/utils.dart';
 import '../../../../../common/components/components.dart';
-import '../../../../../constants/index.dart';
 import '../../../notifications/view/widgets/notification_bell.dart';
 import '../data/state/user_search_notifier.dart';
 
@@ -35,9 +34,9 @@ class Explore extends StatelessWidget {
                 onTap: () => Nav.push(context, const NotificationRoute()),
                 rightSpacing: 0,
               ),
-              icon2: AppAssets.explore,
-              onIcon2Tap: () => Nav.push(context, const AdvancedSearchRoute()),
-              icon2Key: GlobalKeys.advancedSearchKey,
+              // Advanced Search opens from its filter chip (one way in), and
+              // Preferences from the Matching tab.
+              showFilters: false,
               child: const Logo(),
             ),
           ),

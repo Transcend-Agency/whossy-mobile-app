@@ -1,0 +1,330 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// What each Explore filter shows. Every filter is the Discover list (the
+/// base pool) plus one condition. The web app has the same rules in
+/// src/utils/explorePool.ts and src/utils/exploreFilters.ts, so one account
+/// sees the same people, in the same order, on both. Spec: "Explore Filter
+/// Cleanup" in the Whossy vault.
+///
+/// The rules read raw profile documents (the map Firestore returns), exactly
+/// as the web does, so both apps check the same fields the same way.
+
+/// Explore's filters, in chip order. The labels match the web app.
+enum ExploreFilter {
+  discover('Discover'),
+  similarInterest('Similar interest'),
+  online('Online'),
+  newMembers('New members'),
+  popularInMyArea('Popular in my area'),
+  sameIntent('Wants the same as you'),
+  outsideMyCountry('Outside my country'),
+  advancedSearch('Advanced Search');
+
+  final String label;
+  const ExploreFilter(this.label);
+}
+
+/// Why a filter can't show anyone until the viewer adds something.
+enum ExploreEmptyReason { noInterests, noPreference, noResidence }
+
+const meetMen = 0;
+const meetWomen = 1;
+const meetEveryone = 2;
+
+/// The gender a `meet` value asks for, or null for everyone.
+String? genderForMeet(int? meet) => switch (meet) {
+      meetMen => 'Male',
+      meetWomen => 'Female',
+      _ => null,
+    };
+
+/// The `meet` value that means "wants to meet people of this gender".
+int? meetValueForGender(String? gender) => switch (gender) {
+      'Male' => meetMen,
+      'Female' => meetWomen,
+      _ => null,
+    };
+
+int? _intOrNull(dynamic v) => v is int ? v : null;
+
+String? _textOrNull(dynamic v) =>
+    v is String && v.trim().isNotEmpty ? v.trim() : null;
+
+DateTime? _dateOrNull(dynamic v) {
+  if (v is Timestamp) return v.toDate();
+  if (v is DateTime) return v;
+  return null;
+}
+
+/// Everything about the viewer the filters need.
+class ExploreContext {
+  final String uid;
+  final String? gender;
+  final int? meet;
+  final List<String> interests;
+  final int? preference;
+  final String? countryOfResidence;
+
+  /// The Preferences age filter, when it's on: {'min': x, 'max': y}.
+  final Map<String, int>? ageRange;
+  final List<String> hiddenIds;
+
+  const ExploreContext({
+    required this.uid,
+    required this.gender,
+    required this.meet,
+    required this.interests,
+    required this.preference,
+    required this.countryOfResidence,
+    required this.ageRange,
+    required this.hiddenIds,
+  });
+
+  /// Builds the context from the viewer's own users/{uid} and filters/{uid}.
+  factory ExploreContext.fromDocs({
+    required String uid,
+    required Map<String, dynamic>? user,
+    required Map<String, dynamic>? filters,
+    required List<String> hiddenIds,
+  }) {
+    final me = user ?? const {};
+    final range = filters?['age_range'];
+    Map<String, int>? ageRange;
+    if (range is Map && range['min'] is int && range['max'] is int) {
+      ageRange = {'min': range['min'] as int, 'max': range['max'] as int};
+    }
+    return ExploreContext(
+      uid: uid,
+      gender: _textOrNull(me['gender']),
+      meet: _intOrNull(me['meet']),
+      interests: (me['interests'] is List)
+          ? (me['interests'] as List).whereType<String>().toList()
+          : const [],
+      preference: _intOrNull(me['preference']),
+      countryOfResidence: _textOrNull(me['country_of_residence']),
+      ageRange: ageRange,
+      hiddenIds: hiddenIds,
+    );
+  }
+
+  ExploreContext withMeet(int? meet) => ExploreContext(
+        uid: uid,
+        gender: gender,
+        meet: meet,
+        interests: interests,
+        preference: preference,
+        countryOfResidence: countryOfResidence,
+        ageRange: ageRange,
+        hiddenIds: hiddenIds,
+      );
+}
+
+/// Advanced Search's own options. null means "Any".
+class AdvancedOptions {
+  /// "Same as my profile" when null; 'Male', 'Female' or 'Everyone'
+  /// otherwise, used by Advanced Search only.
+  final String? gender;
+  final int? relationshipPreference;
+
+  /// Two-letter country code of where they live.
+  final String? countryCode;
+  final int? smoke;
+  final int? drink;
+  final int? religion;
+
+  const AdvancedOptions({
+    this.gender,
+    this.relationshipPreference,
+    this.countryCode,
+    this.smoke,
+    this.drink,
+    this.religion,
+  });
+
+  static const none = AdvancedOptions();
+
+  bool get isEmpty =>
+      gender == null &&
+      relationshipPreference == null &&
+      countryCode == null &&
+      smoke == null &&
+      drink == null &&
+      religion == null;
+
+  /// Reads advancedSearchPreferences/{uid}. Older mobile builds saved gender
+  /// as `meet` (0 men, 1 women, 2 everyone) and relationship preference as
+  /// `preference`; those are read when the shared field is missing. Old
+  /// mobile "Everyone" was its default, so it reads as "same as my profile".
+  factory AdvancedOptions.fromDoc(Map<String, dynamic>? doc) {
+    final d = doc ?? const {};
+    String? gender;
+    final g = d['gender'];
+    if (g == 'Male' || g == 'Female' || g == 'Everyone') {
+      gender = g as String;
+    } else if (d['meet'] == meetMen) {
+      gender = 'Male';
+    } else if (d['meet'] == meetWomen) {
+      gender = 'Female';
+    }
+    return AdvancedOptions(
+      gender: gender,
+      relationshipPreference:
+          _intOrNull(d['relationship_preference']) ?? _intOrNull(d['preference']),
+      countryCode: _textOrNull(d['country_code']),
+      smoke: _intOrNull(d['smoke']),
+      drink: _intOrNull(d['drink']),
+      religion: _intOrNull(d['religion']),
+    );
+  }
+
+  /// The fields to write; null clears an option back to "Any".
+  Map<String, dynamic> toDoc() => {
+        'gender': gender,
+        'relationship_preference': relationshipPreference,
+        'country_code': countryCode,
+        'smoke': smoke,
+        'drink': drink,
+        'religion': religion,
+      };
+}
+
+/// Birth date of someone turning [age] on [today].
+DateTime _turnsAgeOn(DateTime today, int age) =>
+    DateTime(today.year - age, today.month, today.day);
+
+bool _inAgeRange(dynamic dateOfBirth, Map<String, int> range, DateTime now) {
+  final dob = _dateOrNull(dateOfBirth);
+  if (dob == null) return false;
+  final bornOnOrBefore = _turnsAgeOn(now, range['min']!);
+  final bornAfter = _turnsAgeOn(now, range['max']! + 1);
+  return !dob.isAfter(bornOnOrBefore) && dob.isAfter(bornAfter);
+}
+
+/// The base pool, the same on every filter:
+///  1. Complete and visible: onboarded, approved, not banned, public search
+///     not switched off (missing banned/public-search fields are defaults).
+///  2. Not blocked either way, and not the viewer.
+///  3. The gender the viewer wants to meet.
+///  4. Wants to meet the viewer's gender. No `meet` counts as everyone.
+///  5. In the viewer's age range, when their age filter is on.
+bool inExplorePool(
+  ExploreContext viewer,
+  Map<String, dynamic> c, {
+  DateTime? now,
+}) {
+  final uid = c['uid'];
+  if (uid is! String || uid.isEmpty || uid == viewer.uid) return false;
+  if (viewer.hiddenIds.contains(uid)) return false;
+  final theirBlocks = c['blockedIds'];
+  if (theirBlocks is List && theirBlocks.contains(viewer.uid)) return false;
+
+  if (c['has_completed_onboarding'] != true) return false;
+  if (c['is_approved'] != true) return false;
+  if (c['is_banned'] == true) return false;
+  final settings = c['user_settings'];
+  if (settings is Map && settings['public_search'] == false) return false;
+
+  final wanted = genderForMeet(viewer.meet);
+  if (wanted != null && c['gender'] != wanted) return false;
+
+  final theirMeet = _intOrNull(c['meet']);
+  if (theirMeet != null &&
+      theirMeet != meetEveryone &&
+      theirMeet != meetValueForGender(viewer.gender)) {
+    return false;
+  }
+
+  final range = viewer.ageRange;
+  if (range != null &&
+      !_inAgeRange(c['date_of_birth'], range, now ?? DateTime.now())) {
+    return false;
+  }
+  return true;
+}
+
+int sharedInterestCount(List<String> mine, dynamic theirs) {
+  if (theirs is! List || mine.isEmpty) return 0;
+  final set = mine.toSet();
+  return theirs.where(set.contains).length;
+}
+
+/// Whether candidate [c] shows under [filter].
+bool matchesFilter(
+  ExploreFilter filter,
+  ExploreContext ctx,
+  Map<String, dynamic> c, {
+  AdvancedOptions advanced = AdvancedOptions.none,
+  DateTime? now,
+}) {
+  if (filter == ExploreFilter.advancedSearch) {
+    final meet = switch (advanced.gender) {
+      'Male' => meetMen,
+      'Female' => meetWomen,
+      'Everyone' => meetEveryone,
+      _ => ctx.meet,
+    };
+    if (!inExplorePool(ctx.withMeet(meet), c, now: now)) return false;
+    if (advanced.relationshipPreference != null &&
+        c['preference'] != advanced.relationshipPreference) {
+      return false;
+    }
+    if (advanced.countryCode != null &&
+        _textOrNull(c['country_of_residence']) != advanced.countryCode) {
+      return false;
+    }
+    if (advanced.smoke != null && c['smoke'] != advanced.smoke) return false;
+    if (advanced.drink != null && c['drink'] != advanced.drink) return false;
+    if (advanced.religion != null && c['religion'] != advanced.religion) {
+      return false;
+    }
+    return true;
+  }
+
+  if (!inExplorePool(ctx, c, now: now)) return false;
+
+  switch (filter) {
+    case ExploreFilter.similarInterest:
+      return sharedInterestCount(ctx.interests, c['interests']) > 0;
+    case ExploreFilter.sameIntent:
+      return ctx.preference != null && c['preference'] == ctx.preference;
+    case ExploreFilter.outsideMyCountry:
+      final theirs = _textOrNull(c['country_of_residence']);
+      return ctx.countryOfResidence != null &&
+          theirs != null &&
+          theirs != ctx.countryOfResidence;
+    default:
+      return true;
+  }
+}
+
+/// What the viewer has to add before [filter] can show anyone, if anything.
+ExploreEmptyReason? emptyReasonFor(ExploreFilter filter, ExploreContext ctx) {
+  if (filter == ExploreFilter.similarInterest && ctx.interests.isEmpty) {
+    return ExploreEmptyReason.noInterests;
+  }
+  if (filter == ExploreFilter.sameIntent && ctx.preference == null) {
+    return ExploreEmptyReason.noPreference;
+  }
+  if (filter == ExploreFilter.outsideMyCountry &&
+      ctx.countryOfResidence == null) {
+    return ExploreEmptyReason.noResidence;
+  }
+  return null;
+}
+
+/// Similar interest: most shared interests first. The input is newest first
+/// and the sort is stable, so people with the same count stay newest first.
+List<Map<String, dynamic>> sortBySharedInterests(
+  ExploreContext ctx,
+  List<Map<String, dynamic>> people,
+) {
+  final indexed = [
+    for (var i = 0; i < people.length; i++)
+      (i, sharedInterestCount(ctx.interests, people[i]['interests']), people[i])
+  ];
+  indexed.sort((a, b) {
+    final byCount = b.$2.compareTo(a.$2);
+    return byCount != 0 ? byCount : a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$3];
+}

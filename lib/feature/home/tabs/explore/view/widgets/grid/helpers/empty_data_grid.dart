@@ -8,103 +8,125 @@ import '../../../../../../../../common/utils/router/router.gr.dart';
 import '../../../../../../../../common/utils/utils.dart';
 import '../../../../../../../../constants/index.dart';
 import '../../../../../../../../provider/provider.dart';
-import '../../../../model/explore_filters.dart';
+import '../../../../model/explore_rules.dart';
 
-/// Shown when the selected Explore filter finds nobody. Offers the way out
-/// that fits the filter: re-open Advanced search, set or widen the age range
-/// in Preferences, or go back to Discover.
+/// Shown when the selected Explore filter finds nobody. Says why, and offers
+/// the way out that fits: add what the filter needs, change the search, or go
+/// back to Discover. Same wording as the web app.
 class EmptyDataGrid extends StatelessWidget {
   const EmptyDataGrid({super.key});
 
   @override
   Widget build(BuildContext context) {
     final explore = context.read<ExploreNotifier>();
-    final isAdvanced = explore.getFilter(Filters.advancedSearch) != null;
-    final isDiscover = explore.getFilter(Filters.discover) != null;
-    final isAgeRange = explore.getFilter(Filters.inMyAgeRange) != null;
-    final needsAgeRange = isAgeRange && explore.myAgeRange == null;
+    final filter = explore.filter;
 
-    final String? actionLabel = isAdvanced
-        ? 'Adjust search'
-        : isAgeRange
-            ? (needsAgeRange ? 'Set age range' : 'Adjust age range')
-            : isDiscover
-                ? null
-                : 'Show ${Filters.discover.label}';
-
-    final String title = needsAgeRange
-        ? 'Choose an age range first'
-        : 'No profiles match right now';
-
-    final String message = isAdvanced
-        ? 'Try widening your age range or relationship preference.'
-        : needsAgeRange
-            ? AppStrings.ageRangeExploreNeedsRange
-            : isAgeRange
-                ? 'Try widening your age range in Preferences.'
-                : 'Try a different filter, or check back soon as new people join every day.';
-
-    return Center(
-      key: const ValueKey('empty'),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 24.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset(AppAssets.noLikes, height: 100.r),
-            addHeight(12),
-            Text(
-              title,
-              // Sized against the 12pt filter chips above it: a heading, not
-              // a headline.
-              style: TextStyles.prefText.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: AppColors.black,
-              ),
-              textAlign: TextAlign.center,
+    final (String title, String message, String? action, VoidCallback? onAction) =
+        switch (explore.emptyReason) {
+      ExploreEmptyReason.noInterests => (
+          'Add some interests to use this filter',
+          "You haven't added any interests to your profile yet, so we can't find people who share them.",
+          'Add interests',
+          () => Nav.push(context, const EditProfile()),
+        ),
+      ExploreEmptyReason.noPreference => (
+          "Choose what you're looking for",
+          'Set your relationship preference to see people who want the same as you.',
+          'Set relationship preference',
+          () => Nav.push(context, const EditProfile()),
+        ),
+      ExploreEmptyReason.noResidence => (
+          'Tell us where you live',
+          'Add the country you live in to see people who live in other countries.',
+          'Add where you live',
+          () => Nav.push(context, const EditProfile()),
+        ),
+      null => switch (filter) {
+          ExploreFilter.advancedSearch => (
+              'No profiles match right now',
+              'Try changing some of your search options.',
+              'Adjust search',
+              () => Nav.push(context, const AdvancedSearchRoute()),
             ),
-            addHeight(6),
-            Text(
-              message,
-              style: TextStyles.prefText.copyWith(
-                fontSize: 13,
-                color: AppColors.hintTextColor,
-              ),
-              textAlign: TextAlign.center,
+          ExploreFilter.online => (
+              "Nobody you'd match with is online right now",
+              'Check back later, or see everyone in Discover.',
+              'Show ${ExploreFilter.discover.label}',
+              () => explore.select(ExploreFilter.discover),
             ),
-            if (actionLabel != null) ...[
-              addHeight(16),
-              TextButton(
-                style: TextButton.styleFrom(
-                  backgroundColor: AppColors.listTileColor,
-                  shape: circularBorder,
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 24.w,
-                    vertical: 10.h,
-                  ),
-                ),
-                onPressed: () {
-                  if (isAdvanced) {
-                    Nav.push(context, const AdvancedSearchRoute());
-                  } else if (isAgeRange) {
-                    Nav.push(context, const PreferenceRoute());
-                  } else {
-                    explore.clearFilters();
-                    explore.addFilter(Filters.discover, '');
-                  }
-                },
-                child: Text(
-                  actionLabel,
-                  style: TextStyles.prefText.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.buttonColor,
-                  ),
+          ExploreFilter.discover => (
+              'No profiles match right now',
+              'Check back soon as new people join every day.',
+              null,
+              null,
+            ),
+          _ => (
+              'No profiles match right now',
+              'Try a different filter, or check back soon as new people join every day.',
+              'Show ${ExploreFilter.discover.label}',
+              () => explore.select(ExploreFilter.discover),
+            ),
+        },
+    };
+
+    return RefreshIndicator(
+      onRefresh: explore.refresh,
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(
+              key: const ValueKey('empty'),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 24.w),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(AppAssets.noLikes, height: 100.r),
+                    addHeight(12),
+                    Text(
+                      title,
+                      style: TextStyles.prefText.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.black,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    addHeight(6),
+                    Text(
+                      message,
+                      style: TextStyles.prefText.copyWith(
+                        fontSize: 13,
+                        color: AppColors.hintTextColor,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (action != null && onAction != null) ...[
+                      addHeight(16),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppColors.listTileColor,
+                          shape: circularBorder,
+                          padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 10.h),
+                        ),
+                        onPressed: onAction,
+                        child: Text(
+                          action,
+                          style: TextStyles.prefText.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.buttonColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ],
-          ],
+            ),
+          ),
         ),
       ),
     );
