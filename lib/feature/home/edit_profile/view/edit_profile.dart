@@ -1,5 +1,6 @@
 import 'package:auto_route/annotations.dart';
 import 'package:flutter/material.dart';
+import 'widgets/edit/residence_edit_tile.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 import 'package:top_snackbar_flutter/top_snack_bar.dart';
@@ -250,6 +251,10 @@ class _EditProfileState extends State<EditProfile>
             Padding(
               padding: EdgeInsets.only(bottom: 8.h),
               child: const CoreEditProfileList(),
+            ),
+            Padding(
+              padding: EdgeInsets.only(bottom: 8.h),
+              child: const ResidenceEditTile(),
             ),
             Padding(
               padding: EdgeInsets.only(bottom: 8.h),

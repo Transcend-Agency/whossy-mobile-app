@@ -288,6 +288,7 @@ class SignUpNotifier extends ChangeNotifier {
     String? gender,
     String? phoneNumber,
     String? countryOfOrigin,
+    String? countryOfResidence,
     AuthMethod? authProvider,
     bool? hasCompletedAccountCreation,
     bool? hasCompletedAccountOnboarding,
@@ -301,6 +302,7 @@ class SignUpNotifier extends ChangeNotifier {
       gender: gender ?? _user.gender,
       phoneNumber: phoneNumber ?? _user.phoneNumber,
       countryOfOrigin: countryOfOrigin ?? _user.countryOfOrigin,
+      countryOfResidence: countryOfResidence ?? _user.countryOfResidence,
       authProvider: authProvider ?? _user.authProvider,
       hasCompletedAccountCreation:
           hasCompletedAccountCreation ?? _user.hasCompletedAccountCreation,

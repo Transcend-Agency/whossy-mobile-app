@@ -50,6 +50,11 @@ class CoreProfile {
   @JsonKey(name: 'country_of_origin')
   String? countryOfOrigin;
 
+  /// Where they live: a two-letter country code. Edited on its own tile
+  /// (ResidenceEditTile), so it isn't part of this profile's save diff.
+  @JsonKey(name: 'country_of_residence')
+  String? countryOfResidence;
+
   @JsonKey(name: "is_premium")
   bool? isPremium;
 
@@ -136,6 +141,7 @@ class CoreProfile {
     this.weight,
     this.height,
     this.countryOfOrigin,
+    this.countryOfResidence,
     this.isPremium,
     this.isApproved,
     this.blockedIds,

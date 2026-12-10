@@ -30,6 +30,8 @@ class AppTextField extends StatelessWidget {
     this.fillColor,
     this.customEnabledBorder,
     this.customFocusedBorder,
+    this.readOnly = false,
+    this.onTap,
   });
 
   final FocusNode focusNode;
@@ -57,12 +59,18 @@ class AppTextField extends StatelessWidget {
   final InputBorder? customEnabledBorder;
   final InputBorder? customFocusedBorder;
 
+  /// For a field filled by a picker: no keyboard, [onTap] opens the picker.
+  final bool readOnly;
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final Color effectiveTextColor =
         enabled ? textColor : textColor.withValues(alpha: 0.7);
 
     return TextFormField(
+      readOnly: readOnly,
+      onTap: onTap,
       keyboardType: isPhone ? TextInputType.phone : keyboardType,
       style: TextStyles.hintThemeText.copyWith(color: effectiveTextColor),
       maxLength: maxLength,

@@ -10,10 +10,14 @@ class UserDetails extends StatelessWidget {
   final UserProfile userProfile;
   final int columnCount;
 
+  /// A short line under the name, e.g. "3 shared interests".
+  final String? subtitle;
+
   const UserDetails({
     super.key,
     required this.userProfile,
     required this.columnCount,
+    this.subtitle,
   });
 
   @override
@@ -24,7 +28,11 @@ class UserDetails extends StatelessWidget {
         padding: const EdgeInsets.only(left: 10, bottom: 6, right: 10),
         child: Material(
           type: MaterialType.transparency,
-          child: RichText(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+          RichText(
             text: TextSpan(
               text: '${userProfile.name}, ',
               style: TextStyles.profileHead.copyWith(
@@ -51,6 +59,17 @@ class UserDetails extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+          if (subtitle != null)
+            Text(
+              subtitle!,
+              style: TextStyles.profileHead.copyWith(
+                fontSize: AppUtils.scale(10.sp) ?? 12.sp,
+                fontWeight: FontWeight.w400,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+            ],
           ),
         ),
       ),

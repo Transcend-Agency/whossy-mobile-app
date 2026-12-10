@@ -14,6 +14,7 @@ AppUser _$AppUserFromJson(Map<String, dynamic> json) => AppUser(
       gender: json['gender'] as String?,
       phoneNumber: json['phone_number'] as String?,
       countryOfOrigin: json['country_of_origin'] as String?,
+      countryOfResidence: json['country_of_residence'] as String?,
       authProvider:
           $enumDecodeNullable(_$AuthMethodEnumMap, json['auth_provider']),
       weight: (json['weight'] as num?)?.toDouble(),
@@ -59,6 +60,8 @@ Map<String, dynamic> _$AppUserToJson(AppUser instance) => <String, dynamic>{
       if (instance.phoneNumber case final value?) 'phone_number': value,
       if (instance.countryOfOrigin case final value?)
         'country_of_origin': value,
+      if (instance.countryOfResidence case final value?)
+        'country_of_residence': value,
       if (_$AuthMethodEnumMap[instance.authProvider] case final value?)
         'auth_provider': value,
       if (instance.weight case final value?) 'weight': value,

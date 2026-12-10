@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:whossy_app/common/utils/residence.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 
@@ -111,7 +112,7 @@ class _MatchingProfilePreviewState extends State<MatchingProfilePreview> {
           tagId: widget.useDefaultTag ? null : user.uid,
           preferences: preferences,
           interests: preferences.ticks,
-          country: user.countryOfOrigin,
+          country: countryNameForCode(user.countryOfResidence),
           gender: user.gender,
           bio: preferences.bio,
           images: preferences.profilePics,

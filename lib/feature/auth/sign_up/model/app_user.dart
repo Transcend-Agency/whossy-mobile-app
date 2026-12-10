@@ -28,6 +28,11 @@ class AppUser {
   @JsonKey(name: 'country_of_origin')
   final String? countryOfOrigin;
 
+  /// Where they live, as a two-letter country code picked from a list
+  /// (Explore "Outside my country" and Advanced Search use it).
+  @JsonKey(name: 'country_of_residence')
+  final String? countryOfResidence;
+
   @JsonKey(name: 'auth_provider')
   final AuthMethod? authProvider;
 
@@ -130,6 +135,7 @@ class AppUser {
     this.gender,
     this.phoneNumber,
     this.countryOfOrigin,
+    this.countryOfResidence,
     this.authProvider,
     this.weight,
     this.height,
@@ -180,7 +186,9 @@ class AppUser {
         'last_name': lastName,
         'gender': gender,
         'phone_number': phoneNumber,
-        'country_of_origin': countryOfOrigin,
+        if (countryOfOrigin != null) 'country_of_origin': countryOfOrigin,
+        if (countryOfResidence != null)
+          'country_of_residence': countryOfResidence,
         'has_completed_account_creation': hasCompletedAccountCreation,
       };
 
