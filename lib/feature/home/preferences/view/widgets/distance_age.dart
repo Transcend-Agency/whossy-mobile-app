@@ -8,6 +8,7 @@ import 'package:whossy_app/feature/home/preferences/model/other_preferences.dart
 
 import '../../../../../common/components/components.dart';
 import '../../../../../common/styles/text_style.dart';
+import '../../../../../common/utils/units.dart';
 import '../../../../../constants/index.dart';
 import '../../../../../provider/provider.dart';
 import 'age_filter.dart';
@@ -21,6 +22,13 @@ class DistanceAgeComponent<T extends SearchPreferencesNotifier>
     final notifier = context.watch<T>();
 
     final isAndroid = Platform.isAndroid;
+
+    // The slider sits at 0 ("Under 1 km") while 1 km is saved.
+    final atZero = useState(false);
+    double sliderValue(OtherPreferences prefs) {
+      final km = prefs.radiusKm ?? kDefaultDistanceKm;
+      return atZero.value && km == 1 ? 0 : sliderValueForKm(km);
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,7 +61,7 @@ class DistanceAgeComponent<T extends SearchPreferencesNotifier>
                                 )
                               : AppChip(
                                   key: const ValueKey('data'),
-                                  data: '${(prefs.distance ?? 50).toInt()} mi',
+                                  data: sliderKmLabel(sliderValue(prefs)),
                                   isSelected: false,
                                   outlined: false,
                                 ),
@@ -78,11 +86,17 @@ class DistanceAgeComponent<T extends SearchPreferencesNotifier>
                           : AppSlider(
                               key: const ValueKey('data'),
                               useSliderTheme: true,
-                              value: (prefs.distance ?? 50).toDouble(),
-                              onChanged: (newValue) =>
-                                  notifier.updatePreferences(
-                                distance: newValue.toInt(),
+                              range: const RangeValues(
+                                0,
+                                kMaxDistanceKm + 0.0,
                               ),
+                              value: sliderValue(prefs),
+                              onChanged: (newValue) {
+                                atZero.value = newValue.round() < 1;
+                                notifier.updatePreferences(
+                                  distanceKm: sliderKm(newValue),
+                                );
+                              },
                             ),
                     ),
                   ),

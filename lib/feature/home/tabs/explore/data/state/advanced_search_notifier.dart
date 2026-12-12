@@ -8,7 +8,7 @@ import '../../../../../../constants/index.dart';
 import '../../model/explore_rules.dart';
 
 /// Advanced Search's options (spec: "Explore Filter Cleanup" in the Whossy
-/// vault). The same seven options as the web app, saved once in
+/// vault). The same options as the web app, saved once in
 /// advancedSearchPreferences/{uid} under the same field names, so a change on
 /// one app shows on the other. Every option starts at "Any" (null).
 class AdvancedSearchNotifier extends ChangeNotifier {
@@ -62,15 +62,25 @@ class AdvancedSearchNotifier extends ChangeNotifier {
     Object? gender = _keep,
     Object? relationshipPreference = _keep,
     Object? countryCode = _keep,
+    Object? stateCode = _keep,
+    Object? distanceKm = _keep,
     Object? smoke = _keep,
     Object? drink = _keep,
     Object? religion = _keep,
   }) {
     T? pick<T>(Object? v, T? current) => identical(v, _keep) ? current : v as T?;
+    final country = pick<String>(countryCode, _draft.countryCode);
+    // The state belongs to the country: a different country, or none,
+    // clears it.
+    final state = country == _draft.countryCode
+        ? pick<String>(stateCode, _draft.stateCode)
+        : null;
     _draft = AdvancedOptions(
       gender: pick<String>(gender, _draft.gender),
       relationshipPreference: pick<int>(relationshipPreference, _draft.relationshipPreference),
-      countryCode: pick<String>(countryCode, _draft.countryCode),
+      countryCode: country,
+      stateCode: state,
+      distanceKm: pick<int>(distanceKm, _draft.distanceKm),
       smoke: pick<int>(smoke, _draft.smoke),
       drink: pick<int>(drink, _draft.drink),
       religion: pick<int>(religion, _draft.religion),

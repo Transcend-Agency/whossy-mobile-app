@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:whossy_app/common/utils/units.dart';
 import 'package:whossy_app/common/utils/utils.dart';
 import 'package:whossy_app/feature/home/preferences/data/source/extensions.dart';
 
@@ -28,7 +29,14 @@ class OtherPreferences {
   Map<String, int>? savedAgeRange;
 
   List<String>? interests;
+
+  /// The swipe deck's distance in whole miles, for app versions already
+  /// released. Always written with [distanceKm] (see units.dart).
   int? distance;
+
+  /// The swipe deck's distance in km. Read it with [radiusKm].
+  @JsonKey(name: "distance_km")
+  int? distanceKm;
 
   bool? outreach;
 
@@ -48,6 +56,7 @@ class OtherPreferences {
     this.ageRange,
     this.savedAgeRange,
     this.distance,
+    this.distanceKm,
     this.interests,
     this.outreach,
     this.heightRange,
@@ -62,7 +71,7 @@ class OtherPreferences {
     bool? hasBio,
     int? minAge,
     int? maxAge,
-    int? distance,
+    int? distanceKm,
     List<String>? interests,
     String? country,
     String? city,
@@ -95,7 +104,10 @@ class OtherPreferences {
       if (maxWeight != null) weightRange!['max'] = maxWeight;
     }
 
-    this.distance = distance ?? this.distance;
+    if (distanceKm != null) {
+      this.distanceKm = distanceKm;
+      distance = legacyMilesForKm(distanceKm);
+    }
     this.interests = interests ?? this.interests;
     this.country = country ?? this.country;
     this.city = city ?? this.city;
@@ -114,6 +126,10 @@ class OtherPreferences {
     if (height) heightRange = null;
     if (weight) weightRange = null;
   }
+
+  /// The saved distance in km (converted from miles if only those were
+  /// saved), or null when there's none.
+  int? get radiusKm => distanceKmFromFields(distanceKm, distance);
 
   bool get isAgeFilterOn => ageRange != null;
 
@@ -157,6 +173,7 @@ class OtherPreferences {
         '  savedAgeRange: $savedAgeRange,\n'
         '  interests: $interests,\n'
         '  distance: $distance,\n'
+        '  distanceKm: $distanceKm,\n'
         '  outreach: $outreach,\n'
         '  country: $country,\n'
         '  city: $city,\n'
@@ -177,6 +194,7 @@ class OtherPreferences {
         mapEquals(other.savedAgeRange, savedAgeRange) &&
         AppUtils.areListsEqual(other.interests, interests) &&
         other.distance == distance &&
+        other.distanceKm == distanceKm &&
         other.outreach == outreach &&
         other.country == country &&
         other.city == city &&
@@ -194,6 +212,7 @@ class OtherPreferences {
       savedAgeRange,
       interests,
       distance,
+      distanceKm,
       outreach,
       country,
       city,

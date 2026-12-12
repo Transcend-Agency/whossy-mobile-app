@@ -86,7 +86,7 @@ class ExploreNotifier extends ChangeNotifier {
   Object? _settingsKey;
 
   /// Reloads the list when a setting that changes who appears is saved: the
-  /// age filter, the distance radius or the Advanced Search options.
+  /// age filter, who they want to meet or the Advanced Search options.
   void saveSettings(Object? key) {
     final before = _settingsKey;
     _settingsKey = key;

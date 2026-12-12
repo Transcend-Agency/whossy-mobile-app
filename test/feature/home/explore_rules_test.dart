@@ -161,5 +161,87 @@ void main() {
         expect(matches(ExploreFilter.advancedSearch, {...fits, ...miss}, advanced: o), isFalse, reason: '$miss');
       }
     });
+
+    test('reads state_code and distance_km, and counts them as options', () {
+      final o = AdvancedOptions.fromDoc({'country_code': 'NG', 'state_code': 'LA', 'distance_km': 50});
+      expect(o.stateCode, 'LA');
+      expect(o.distanceKm, 50);
+      expect(o.isEmpty, isFalse);
+      expect(o.toDoc(), containsPair('state_code', 'LA'));
+      expect(o.toDoc(), containsPair('distance_km', 50));
+      expect(AdvancedOptions.fromDoc({'state_code': '  '}).stateCode, isNull);
+      expect(AdvancedOptions.fromDoc({'state_code': 'LA'}).stateCode, isNull);
+      expect(const AdvancedOptions(distanceKm: 1).isEmpty, isFalse);
+      expect(const AdvancedOptions(stateCode: 'LA').isEmpty, isFalse);
+      for (final bad in [0, 301, 12.5, '50', null]) {
+        expect(AdvancedOptions.fromDoc({'distance_km': bad}).distanceKm, isNull, reason: '$bad');
+      }
+      expect(AdvancedOptions.fromDoc({'distance_km': 300}).distanceKm, 300);
+      expect(AdvancedOptions.fromDoc({'distance_km': 1}).distanceKm, 1);
+    });
+
+    test('matches the state they live in', () {
+      const o = AdvancedOptions(countryCode: 'NG', stateCode: 'LA');
+      final lagos = woman({'country_of_residence': 'NG', 'state_of_residence': 'LA'});
+      expect(matches(ExploreFilter.advancedSearch, lagos, advanced: o), isTrue);
+      expect(matches(ExploreFilter.advancedSearch, {...lagos, 'state_of_residence': 'OY'}, advanced: o), isFalse);
+      expect(matches(ExploreFilter.advancedSearch, woman({'country_of_residence': 'NG'}), advanced: o), isFalse);
+    });
+  });
+
+  group('Advanced Search with Distance', () {
+    // Lagos, and points roughly 10, 30 and 100 km east of it.
+    const lat = 6.5244, lng = 3.3792;
+    double east(double km) => lng + km / (111.32 * 0.99352);
+    final viewer = ExploreContext.fromDocs(
+      uid: 'me',
+      user: {'gender': 'Male', 'meet': 1, 'latitude': lat, 'longitude': lng},
+      filters: null,
+      hiddenIds: [],
+    );
+    const within50 = AdvancedOptions(distanceKm: 50);
+    Map<String, dynamic> at(String uid, double km, DateTime created) =>
+        woman({'uid': uid, 'latitude': lat, 'longitude': east(km), 'created_at': Timestamp.fromDate(created)});
+
+    test('needs the viewer location', () {
+      final noLocation = ExploreContext.fromDocs(uid: 'me', user: {'gender': 'Male'}, filters: null, hiddenIds: []);
+      expect(emptyReasonFor(ExploreFilter.advancedSearch, noLocation, advanced: within50), ExploreEmptyReason.noLocation);
+      expect(emptyReasonFor(ExploreFilter.advancedSearch, noLocation), isNull);
+      expect(emptyReasonFor(ExploreFilter.advancedSearch, viewer, advanced: within50), isNull);
+      expect(nearestWithin(noLocation, within50, [at('a', 10, DateTime(2026))]), isEmpty);
+    });
+
+    test('keeps people within the distance who match, nearest first', () {
+      final people = [
+        at('far', 100, DateTime(2026, 5)),
+        at('thirty', 30, DateTime(2026, 5)),
+        at('ten', 10, DateTime(2026, 1)),
+        woman({'uid': 'nowhere'}),
+        {...at('notMutual', 5, DateTime(2026, 5)), 'meet': 1},
+      ];
+      expect(nearestWithin(viewer, within50, people, now: now).map((p) => p['uid']), ['ten', 'thirty']);
+    });
+
+    test('newest first at the same distance', () {
+      final people = [
+        at('older', 10, DateTime(2026, 1)),
+        at('newer', 10, DateTime(2026, 3)),
+      ];
+      expect(nearestWithin(viewer, within50, people, now: now).map((p) => p['uid']), ['newer', 'older']);
+    });
+
+    test('applies the other options too', () {
+      const o = AdvancedOptions(distanceKm: 50, smoke: 1);
+      final people = [
+        {...at('smokes', 10, DateTime(2026)), 'smoke': 1},
+        {...at('doesNot', 5, DateTime(2026)), 'smoke': 0},
+      ];
+      expect(nearestWithin(viewer, o, people, now: now).map((p) => p['uid']), ['smokes']);
+    });
+
+    test('measures distance the way the web does', () {
+      expect(distanceKmBetween(lat, lng, lat, east(30)), closeTo(30, 0.5));
+      expect(distanceKmBetween(0, 0, 0, 1), closeTo(111.195, 0.01));
+    });
   });
 }

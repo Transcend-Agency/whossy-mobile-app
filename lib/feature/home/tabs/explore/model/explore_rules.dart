@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// What each Explore filter shows. Every filter is the Discover list (the
@@ -15,7 +17,6 @@ enum ExploreFilter {
   similarInterest('Similar interest'),
   online('Online'),
   newMembers('New members'),
-  popularInMyArea('Popular in my area'),
   sameIntent('Wants the same as you'),
   outsideMyCountry('Outside my country'),
   advancedSearch('Advanced Search');
@@ -25,7 +26,8 @@ enum ExploreFilter {
 }
 
 /// Why a filter can't show anyone until the viewer adds something.
-enum ExploreEmptyReason { noInterests, noPreference, noResidence }
+/// [noLocation]: Advanced Search's Distance needs the viewer's location.
+enum ExploreEmptyReason { noInterests, noPreference, noResidence, noLocation }
 
 const meetMen = 0;
 const meetWomen = 1;
@@ -50,6 +52,15 @@ int? _intOrNull(dynamic v) => v is int ? v : null;
 String? _textOrNull(dynamic v) =>
     v is String && v.trim().isNotEmpty ? v.trim() : null;
 
+double? _numOrNull(dynamic v) => v is num ? v.toDouble() : null;
+
+/// Advanced Search's Distance: a whole number of km from 1 to 300, else null.
+int? _distanceKmOrNull(dynamic v) {
+  if (v is! num || v != v.roundToDouble()) return null;
+  final km = v.toInt();
+  return km >= 1 && km <= 300 ? km : null;
+}
+
 DateTime? _dateOrNull(dynamic v) {
   if (v is Timestamp) return v.toDate();
   if (v is DateTime) return v;
@@ -65,6 +76,10 @@ class ExploreContext {
   final int? preference;
   final String? countryOfResidence;
 
+  /// The viewer's own location (users/{uid}.latitude/longitude), if shared.
+  final double? latitude;
+  final double? longitude;
+
   /// The Preferences age filter, when it's on: {'min': x, 'max': y}.
   final Map<String, int>? ageRange;
   final List<String> hiddenIds;
@@ -76,9 +91,13 @@ class ExploreContext {
     required this.interests,
     required this.preference,
     required this.countryOfResidence,
+    this.latitude,
+    this.longitude,
     required this.ageRange,
     required this.hiddenIds,
   });
+
+  bool get hasLocation => latitude != null && longitude != null;
 
   /// Builds the context from the viewer's own users/{uid} and filters/{uid}.
   factory ExploreContext.fromDocs({
@@ -102,6 +121,8 @@ class ExploreContext {
           : const [],
       preference: _intOrNull(me['preference']),
       countryOfResidence: _textOrNull(me['country_of_residence']),
+      latitude: _numOrNull(me['latitude']),
+      longitude: _numOrNull(me['longitude']),
       ageRange: ageRange,
       hiddenIds: hiddenIds,
     );
@@ -114,6 +135,8 @@ class ExploreContext {
         interests: interests,
         preference: preference,
         countryOfResidence: countryOfResidence,
+        latitude: latitude,
+        longitude: longitude,
         ageRange: ageRange,
         hiddenIds: hiddenIds,
       );
@@ -128,6 +151,13 @@ class AdvancedOptions {
 
   /// Two-letter country code of where they live.
   final String? countryCode;
+
+  /// The state they live in, a code from [countryCode]'s states. Only set
+  /// while a country is.
+  final String? stateCode;
+
+  /// How far away they can be, in km from 1 to 300.
+  final int? distanceKm;
   final int? smoke;
   final int? drink;
   final int? religion;
@@ -136,6 +166,8 @@ class AdvancedOptions {
     this.gender,
     this.relationshipPreference,
     this.countryCode,
+    this.stateCode,
+    this.distanceKm,
     this.smoke,
     this.drink,
     this.religion,
@@ -147,6 +179,8 @@ class AdvancedOptions {
       gender == null &&
       relationshipPreference == null &&
       countryCode == null &&
+      stateCode == null &&
+      distanceKm == null &&
       smoke == null &&
       drink == null &&
       religion == null;
@@ -171,6 +205,11 @@ class AdvancedOptions {
       relationshipPreference:
           _intOrNull(d['relationship_preference']) ?? _intOrNull(d['preference']),
       countryCode: _textOrNull(d['country_code']),
+      // A state means nothing without its country (same as the web).
+      stateCode: _textOrNull(d['country_code']) == null
+          ? null
+          : _textOrNull(d['state_code']),
+      distanceKm: _distanceKmOrNull(d['distance_km']),
       smoke: _intOrNull(d['smoke']),
       drink: _intOrNull(d['drink']),
       religion: _intOrNull(d['religion']),
@@ -182,6 +221,8 @@ class AdvancedOptions {
         'gender': gender,
         'relationship_preference': relationshipPreference,
         'country_code': countryCode,
+        'state_code': stateCode,
+        'distance_km': distanceKm,
         'smoke': smoke,
         'drink': drink,
         'religion': religion,
@@ -272,6 +313,10 @@ bool matchesFilter(
         _textOrNull(c['country_of_residence']) != advanced.countryCode) {
       return false;
     }
+    if (advanced.stateCode != null &&
+        _textOrNull(c['state_of_residence']) != advanced.stateCode) {
+      return false;
+    }
     if (advanced.smoke != null && c['smoke'] != advanced.smoke) return false;
     if (advanced.drink != null && c['drink'] != advanced.drink) return false;
     if (advanced.religion != null && c['religion'] != advanced.religion) {
@@ -298,7 +343,16 @@ bool matchesFilter(
 }
 
 /// What the viewer has to add before [filter] can show anyone, if anything.
-ExploreEmptyReason? emptyReasonFor(ExploreFilter filter, ExploreContext ctx) {
+ExploreEmptyReason? emptyReasonFor(
+  ExploreFilter filter,
+  ExploreContext ctx, {
+  AdvancedOptions advanced = AdvancedOptions.none,
+}) {
+  if (filter == ExploreFilter.advancedSearch &&
+      advanced.distanceKm != null &&
+      !ctx.hasLocation) {
+    return ExploreEmptyReason.noLocation;
+  }
   if (filter == ExploreFilter.similarInterest && ctx.interests.isEmpty) {
     return ExploreEmptyReason.noInterests;
   }
@@ -327,4 +381,63 @@ List<Map<String, dynamic>> sortBySharedInterests(
     return byCount != 0 ? byCount : a.$1.compareTo(b.$1);
   });
   return [for (final e in indexed) e.$3];
+}
+
+/// Distance in km between two points, the way the web app measures it
+/// (geofire-common's distanceBetween: haversine, mean Earth radius).
+double distanceKmBetween(double lat1, double lng1, double lat2, double lng2) {
+  const earthRadiusKm = 6371.0;
+  double rad(double d) => d * math.pi / 180;
+  final dLat = rad(lat2 - lat1);
+  final dLng = rad(lng2 - lng1);
+  final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+      math.cos(rad(lat1)) *
+          math.cos(rad(lat2)) *
+          math.sin(dLng / 2) *
+          math.sin(dLng / 2);
+  return earthRadiusKm * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+}
+
+/// How far candidate [c] is from the viewer, or null when either of them
+/// hasn't shared a location.
+double? distanceKmTo(ExploreContext ctx, Map<String, dynamic> c) {
+  final lat = _numOrNull(c['latitude']);
+  final lng = _numOrNull(c['longitude']);
+  if (!ctx.hasLocation || lat == null || lng == null) return null;
+  return distanceKmBetween(ctx.latitude!, ctx.longitude!, lat, lng);
+}
+
+/// Advanced Search with Distance: of [people] (whatever the area query
+/// found), those within the distance who match every other option, nearest
+/// first, and newest first at the same distance. People with no location
+/// never show.
+List<Map<String, dynamic>> nearestWithin(
+  ExploreContext ctx,
+  AdvancedOptions advanced,
+  Iterable<Map<String, dynamic>> people, {
+  DateTime? now,
+}) {
+  final maxKm = advanced.distanceKm;
+  if (maxKm == null || !ctx.hasLocation) return const [];
+  final found = <(Map<String, dynamic>, double, DateTime?)>[];
+  final seen = <String>{};
+  for (final c in people) {
+    final km = distanceKmTo(ctx, c);
+    if (km == null || km > maxKm) continue;
+    if (!matchesFilter(ExploreFilter.advancedSearch, ctx, c,
+        advanced: advanced, now: now)) {
+      continue;
+    }
+    final uid = c['uid'];
+    if (uid is! String || !seen.add(uid)) continue;
+    found.add((c, km, _dateOrNull(c['created_at'])));
+  }
+  found.sort((a, b) {
+    final byKm = a.$2.compareTo(b.$2);
+    if (byKm != 0) return byKm;
+    final ta = a.$3?.millisecondsSinceEpoch ?? 0;
+    final tb = b.$3?.millisecondsSinceEpoch ?? 0;
+    return tb.compareTo(ta);
+  });
+  return [for (final f in found) f.$1];
 }

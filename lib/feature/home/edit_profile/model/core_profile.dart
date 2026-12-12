@@ -55,6 +55,20 @@ class CoreProfile {
   @JsonKey(name: 'country_of_residence')
   String? countryOfResidence;
 
+  /// The state they live in, as its code for [countryOfResidence]. Saved
+  /// together with the country on the same tile.
+  @JsonKey(name: 'state_of_residence')
+  String? stateOfResidence;
+
+  /// The swipe deck's distance as saved at onboarding (miles, and km in
+  /// newer versions). Preferences saves it in filters/{uid}, which is read
+  /// first; this is the fallback. Never written from here.
+  @JsonKey(name: 'distance', includeToJson: false)
+  int? distance;
+
+  @JsonKey(name: 'distance_km', includeToJson: false)
+  int? distanceKm;
+
   @JsonKey(name: "is_premium")
   bool? isPremium;
 
@@ -142,6 +156,9 @@ class CoreProfile {
     this.height,
     this.countryOfOrigin,
     this.countryOfResidence,
+    this.stateOfResidence,
+    this.distance,
+    this.distanceKm,
     this.isPremium,
     this.isApproved,
     this.blockedIds,

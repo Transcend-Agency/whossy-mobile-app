@@ -18,6 +18,7 @@ OtherPreferences _$OtherPreferencesFromJson(Map<String, dynamic> json) =>
         (k, e) => MapEntry(k, (e as num).toInt()),
       ),
       distance: (json['distance'] as num?)?.toInt(),
+      distanceKm: (json['distance_km'] as num?)?.toInt(),
       interests: (json['interests'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList(),
@@ -41,6 +42,7 @@ Map<String, dynamic> _$OtherPreferencesToJson(OtherPreferences instance) =>
       if (instance.savedAgeRange case final value?) 'saved_age_range': value,
       if (instance.interests case final value?) 'interests': value,
       if (instance.distance case final value?) 'distance': value,
+      if (instance.distanceKm case final value?) 'distance_km': value,
       if (instance.outreach case final value?) 'outreach': value,
       if (instance.country case final value?) 'country': value,
       if (instance.city case final value?) 'city': value,

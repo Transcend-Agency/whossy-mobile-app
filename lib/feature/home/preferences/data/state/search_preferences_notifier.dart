@@ -16,7 +16,7 @@ abstract class SearchPreferencesNotifier {
     bool? hasBio,
     int? minAge,
     int? maxAge,
-    int? distance,
+    int? distanceKm,
     bool? outreach,
     List<String>? interests,
     String? country,
