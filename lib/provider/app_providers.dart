@@ -97,7 +97,6 @@ final exploreProvider = ChangeNotifierProxyProvider3<EditProfileNotifier,
       ..saveSettings(Object.hash(
         prefs?.ageRange?['min'],
         prefs?.ageRange?['max'],
-        prefs?.distance,
         prefs?.meet,
         Object.hashAll(advancedSearchPrefs.staticOptions.toDoc().values),
       ));

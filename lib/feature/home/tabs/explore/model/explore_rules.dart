@@ -17,7 +17,6 @@ enum ExploreFilter {
   similarInterest('Similar interest'),
   online('Online'),
   newMembers('New members'),
-  popularInMyArea('Popular in my area'),
   sameIntent('Wants the same as you'),
   outsideMyCountry('Outside my country'),
   advancedSearch('Advanced Search');
