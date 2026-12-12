@@ -112,7 +112,10 @@ class _MatchingProfilePreviewState extends State<MatchingProfilePreview> {
           tagId: widget.useDefaultTag ? null : user.uid,
           preferences: preferences,
           interests: preferences.ticks,
-          country: countryNameForCode(user.countryOfResidence),
+          country: residenceLabel(
+            user.countryOfResidence,
+            user.stateOfResidence,
+          ),
           gender: user.gender,
           bio: preferences.bio,
           images: preferences.profilePics,

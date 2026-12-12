@@ -1,9 +1,11 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show RangeValues;
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../common/components/components.dart';
 import '../../../../common/styles/text_style.dart';
+import '../../../../common/utils/units.dart';
 import '../../../../common/utils/utils.dart';
 import '../../../../constants/index.dart';
 import '../data/state/onboarding_notifier.dart';
@@ -31,14 +33,18 @@ class _DistanceScreenState extends State<DistanceScreen>
     // slider is moved.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       onboardingProvider
-        ..updateUserProfile(search: distance.toInt())
+        ..updateUserProfile(distanceKm: sliderKm(distance))
         ..select(widget.pageIndex);
     });
   }
 
-  double distance = 50;
-  double outRadius = 137.5;
-  double inRadius = 120;
+  // In km, from 0 ("Under 1 km", saved as 1) to kMaxDistanceKm.
+  double distance = kDefaultDistanceKm.toDouble();
+  double outRadius = _outer(kDefaultDistanceKm.toDouble());
+  double inRadius = _inner(kDefaultDistanceKm.toDouble());
+
+  static double _outer(double km) => (km / kMaxDistanceKm) * (175 - 100) + 100;
+  static double _inner(double km) => (km / kMaxDistanceKm) * (170 - 70) + 70;
 
   void updateRadii(double external, double internal) {
     setState(() {
@@ -48,20 +54,16 @@ class _DistanceScreenState extends State<DistanceScreen>
   }
 
   void onChanged(double newValue) {
-    double mapExt = (newValue / 100) * (175 - 100) + 100;
-    double mapInt = (newValue / 100) * (170 - 70) + 70;
-
-    updateRadii(mapExt, mapInt);
+    updateRadii(_outer(newValue), _inner(newValue));
 
     setState(() => distance = newValue);
 
-    _debouncer.run(
-        () => onboardingProvider.updateUserProfile(search: distance.toInt()));
+    _debouncer.run(() =>
+        onboardingProvider.updateUserProfile(distanceKm: sliderKm(distance)));
 
-    final valid = newValue >= 1;
-
-    if (onboardingProvider.isSelected(widget.pageIndex) != valid) {
-      onboardingProvider.select(widget.pageIndex, value: valid);
+    // Every position saves a distance (0 saves 1 km).
+    if (!onboardingProvider.isSelected(widget.pageIndex)) {
+      onboardingProvider.select(widget.pageIndex);
     }
   }
 
@@ -92,7 +94,7 @@ class _DistanceScreenState extends State<DistanceScreen>
               ),
               child: Center(
                 child: Text(
-                  '${distance.toInt()} mi',
+                  sliderKmLabel(distance),
                   style: TextStyles.title.copyWith(fontSize: 24.sp),
                 ),
               ),
@@ -103,6 +105,7 @@ class _DistanceScreenState extends State<DistanceScreen>
         Padding(
           padding: EdgeInsets.fromLTRB(12.w, 0, 12.w, 90.h),
           child: AppSlider(
+            range: const RangeValues(0, kMaxDistanceKm + 0.0),
             value: distance,
             onChanged: onChanged,
           ),

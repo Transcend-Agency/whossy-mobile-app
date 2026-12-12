@@ -9,7 +9,7 @@ final List<Subscription> freePlanData = [
   Subscription(
     title: 'Explore Feature',
     feature:
-        '✅  Limited Basic Filters (New Members, Popular, In My Area, Online Members)',
+        '✅  Limited Basic Filters (New Members, Online Members)',
     type: 'Experience',
   ),
   Subscription(
@@ -63,7 +63,7 @@ final List<Subscription> premiumPlanData = [
   Subscription(
     title: 'Explore Feature',
     feature:
-        '✅  Limited Basic Filters (New Members, Popular, In My Area, Online Members)',
+        '✅  Limited Basic Filters (New Members, Online Members)',
     type: 'Experience',
   ),
   Subscription(

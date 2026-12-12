@@ -79,6 +79,9 @@ extension OtherPreferencesExtension on OtherPreferences {
     if (distance != other.distance) {
       updatedFields['distance'] = distance;
     }
+    if (distanceKm != other.distanceKm) {
+      updatedFields['distance_km'] = distanceKm;
+    }
     if (outreach != other.outreach) {
       updatedFields['outreach'] = outreach;
     }

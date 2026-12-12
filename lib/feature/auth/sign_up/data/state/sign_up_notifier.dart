@@ -289,6 +289,7 @@ class SignUpNotifier extends ChangeNotifier {
     String? phoneNumber,
     String? countryOfOrigin,
     String? countryOfResidence,
+    String? stateOfResidence,
     AuthMethod? authProvider,
     bool? hasCompletedAccountCreation,
     bool? hasCompletedAccountOnboarding,
@@ -303,6 +304,11 @@ class SignUpNotifier extends ChangeNotifier {
       phoneNumber: phoneNumber ?? _user.phoneNumber,
       countryOfOrigin: countryOfOrigin ?? _user.countryOfOrigin,
       countryOfResidence: countryOfResidence ?? _user.countryOfResidence,
+      // The state belongs to the country: a new country brings its own
+      // (null when it has none).
+      stateOfResidence: countryOfResidence != null
+          ? stateOfResidence
+          : _user.stateOfResidence,
       authProvider: authProvider ?? _user.authProvider,
       hasCompletedAccountCreation:
           hasCompletedAccountCreation ?? _user.hasCompletedAccountCreation,

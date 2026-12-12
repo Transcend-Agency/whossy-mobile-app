@@ -96,6 +96,7 @@ flutter:
     - assets/icons/
     - assets/fonts/Neue_Montreal/
     - assets/animations/
+    - assets/data/
 
   # Font Configuration
   fonts:

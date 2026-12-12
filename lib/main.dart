@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:whossy_app/app/whossy.dart';
 import 'package:whossy_app/provider/app_providers.dart';
 
+import 'common/utils/residence.dart';
 import 'common/utils/services/services.dart';
 
 void main() async {
@@ -20,6 +21,9 @@ void main() async {
   await CrashlyticsService().init();
 
   await NotificationService().init();
+
+  // The state pickers and "Stays in" read it without waiting.
+  await loadStates();
 
   runApp(
     MultiProvider(

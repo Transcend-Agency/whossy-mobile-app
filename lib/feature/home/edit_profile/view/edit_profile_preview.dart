@@ -46,7 +46,10 @@ class EditProfilePreview extends HookWidget {
               preferences: preferences,
               interests: profile.interests,
               gender: profile.gender,
-              country: countryNameForCode(profile.countryOfResidence),
+              country: residenceLabel(
+                profile.countryOfResidence,
+                profile.stateOfResidence,
+              ),
               bio: profile.bio,
               name: data.name,
               images: profile.profilePics,

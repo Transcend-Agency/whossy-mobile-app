@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../../../../../common/styles/component_style.dart';
+import '../../../../../../../../common/components/components.dart';
 import '../../../../../../../../common/styles/text_style.dart';
 import '../../../../../../../../common/utils/router/router.gr.dart';
+import '../../../../../../../../common/utils/services/services.dart';
 import '../../../../../../../../common/utils/utils.dart';
 import '../../../../../../../../constants/index.dart';
 import '../../../../../../../../provider/provider.dart';
@@ -34,6 +37,12 @@ class EmptyDataGrid extends StatelessWidget {
           'Set your relationship preference to see people who want the same as you.',
           'Set relationship preference',
           () => Nav.push(context, const EditProfile()),
+        ),
+      ExploreEmptyReason.noLocation => (
+          'Distance needs your location',
+          'Turn on location to see people near you.',
+          'Turn on location',
+          () => _turnOnLocation(context),
         ),
       ExploreEmptyReason.noResidence => (
           'Tell us where you live',
@@ -130,5 +139,32 @@ class EmptyDataGrid extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Asks for the location, saves it the way the home screen does (location,
+/// latitude, longitude, geohash, geography) and reloads the list. When it's
+/// switched off for good, opens the settings where it can be turned on.
+Future<void> _turnOnLocation(BuildContext context) async {
+  final explore = context.read<ExploreNotifier>();
+  final profile = context.read<EditProfileNotifier>();
+  void onError(String msg) {
+    if (context.mounted) showSnackbar(msg, context);
+  }
+
+  try {
+    final position = await LocationService.determinePosition(false);
+    if (position == null) return;
+    await LocationService().updateUserLocation(position);
+    profile.saveUserLocationLocally(position, showSnackbar: onError);
+    await explore.refresh();
+  } on LocationServicesNotEnabledException catch (e) {
+    onError(e.message);
+    await Geolocator.openLocationSettings();
+  } on LocationPermissionDeniedForeverException catch (e) {
+    onError(e.message);
+    await Geolocator.openAppSettings();
+  } on LocationServiceException catch (e) {
+    onError(e.message);
   }
 }

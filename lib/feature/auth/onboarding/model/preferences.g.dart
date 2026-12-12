@@ -11,6 +11,7 @@ Preferences _$PreferencesFromJson(Map<String, dynamic> json) => Preferences(
       meet: (json['meet'] as num?)?.toInt(),
       dateOfBirth: Preferences.dateTimeFromJson(json['date_of_birth']),
       search: (json['distance'] as num?)?.toInt(),
+      distanceKm: (json['distance_km'] as num?)?.toInt(),
       ticks: (json['interests'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList(),
@@ -37,6 +38,7 @@ Map<String, dynamic> _$PreferencesToJson(Preferences instance) =>
       if (instance.bio case final value?) 'bio': value,
       if (instance.meet case final value?) 'meet': value,
       if (instance.search case final value?) 'distance': value,
+      if (instance.distanceKm case final value?) 'distance_km': value,
       if (Preferences.dateTimeToJson(instance.dateOfBirth) case final value?)
         'date_of_birth': value,
       if (instance.ticks case final value?) 'interests': value,

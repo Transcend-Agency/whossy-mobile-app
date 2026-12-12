@@ -5,7 +5,7 @@ extension PreferencesUtils on Preferences {
     int? relationshipPref,
     int? meet,
     DateTime? dateOfBirth,
-    int? search,
+    int? distanceKm,
     List<String>? ticks,
     int? drink,
     int? smoker,
@@ -28,7 +28,10 @@ extension PreferencesUtils on Preferences {
     if (relationshipPref != null) this.relationshipPref = relationshipPref;
     if (meet != null) this.meet = meet;
     if (dateOfBirth != null) this.dateOfBirth = dateOfBirth;
-    if (search != null) this.search = search;
+    if (distanceKm != null) {
+      this.distanceKm = distanceKm;
+      this.search = legacyMilesForKm(distanceKm);
+    }
     if (ticks != null) this.ticks = ticks;
     if (drink != null) this.drink = drink;
     if (smoker != null) this.smoker = smoker;

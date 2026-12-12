@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geoflutterfire2/geoflutterfire2.dart';
 
-import '../../../../../../common/utils/units.dart';
 import '../../../../../../constants/index.dart';
 import '../../../../../auth/sign_up/model/user_status.dart';
 import '../../model/explore_rules.dart';
@@ -18,16 +17,15 @@ import '../../model/explore_rules.dart';
 /// and checks the same way, with the same batch sizes, so both apps show the
 /// same people in the same order.
 ///
-/// Similar interest, Online and Popular in my area sort on something other
-/// than sign-up date, so they read their whole candidate list first and page
-/// through it here.
+/// Similar interest, Online and Advanced Search with a Distance sort on
+/// something other than sign-up date, so they read their whole candidate
+/// list first and page through it here.
 const _kPageSize = 24;
 const _kScanBatch = 150;
 // Most profiles read for one page of a newest-first list.
 const _kMaxScanPerPage = 600;
 // Most profiles read for a list that has to be sorted as a whole.
 const _kMaxFullScan = 3000;
-const _kDefaultRadiusMiles = 50;
 
 /// One Explore list being paged through.
 class ExploreList {
@@ -74,19 +72,30 @@ class ExploreRepository {
       hiddenIds: hiddenIds,
     );
     final advanced = AdvancedOptions.fromDoc(results[2].data());
-    final list = ExploreList._(filter, ctx, advanced, emptyReasonFor(filter, ctx));
+    final list = ExploreList._(
+      filter,
+      ctx,
+      advanced,
+      emptyReasonFor(filter, ctx, advanced: advanced),
+    );
 
     if (list.emptyReason != null) {
       list._done = true;
       return (list, <Map<String, dynamic>>[]);
     }
 
+    // Advanced Search with Distance: everyone in the area, nearest first.
+    if (filter == ExploreFilter.advancedSearch && advanced.distanceKm != null) {
+      list._buffer.addAll(await _readWithinDistance(list));
+      list._done = true;
+      return (list, await nextPage(list));
+    }
+
     switch (filter) {
       case ExploreFilter.online:
-      case ExploreFilter.popularInMyArea:
       case ExploreFilter.similarInterest:
         list._source = _usersByNewest();
-        list._buffer.addAll(await _readWholeList(list, me, filters));
+        list._buffer.addAll(await _readWholeList(list));
         list._done = true;
       case ExploreFilter.newMembers:
         final cutoff = DateTime.now().subtract(kNewMemberWindow);
@@ -133,11 +142,7 @@ class ExploreRepository {
   }
 
   /// Lists sorted by something other than sign-up date: read them whole.
-  Future<List<Map<String, dynamic>>> _readWholeList(
-    ExploreList list,
-    Map<String, dynamic>? me,
-    Map<String, dynamic>? filters,
-  ) async {
+  Future<List<Map<String, dynamic>>> _readWholeList(ExploreList list) async {
     switch (list.filter) {
       case ExploreFilter.online:
         // Seen in the last few minutes, most recent first. People who hide
@@ -155,44 +160,6 @@ class ExploreRepository {
             if (_keep(list, d.data())) d.data()
         ];
 
-      case ExploreFilter.popularInMyArea:
-        final lat = me?['latitude'];
-        final lng = me?['longitude'];
-        if (lat is! num || lng is! num) return [];
-        final radius = filters?['distance'] is num && (filters!['distance'] as num) > 0
-            ? (filters['distance'] as num).toDouble()
-            : (me?['distance'] is num && (me!['distance'] as num) > 0
-                ? (me['distance'] as num).toDouble()
-                : _kDefaultRadiusMiles.toDouble());
-        final center = _geo.point(latitude: lat.toDouble(), longitude: lng.toDouble());
-        final docs = await _geo
-            .collection(collectionRef: _users)
-            .withinAsSingleStreamSubscription(
-              center: center,
-              radius: milesToKm(radius),
-              field: 'geography',
-              strictMode: true,
-            )
-            .first;
-        final found = <(Map<String, dynamic>, double)>[];
-        for (final d in docs) {
-          final data = d.data() as Map<String, dynamic>?;
-          if (data == null || !_keep(list, data)) continue;
-          final la = data['latitude'];
-          final lo = data['longitude'];
-          final km = la is num && lo is num
-              ? _distanceKm(lat.toDouble(), lng.toDouble(), la.toDouble(), lo.toDouble())
-              : double.infinity;
-          found.add((data, km));
-        }
-        found.sort((a, b) {
-          final pa = (a.$1['popularity_score_30d'] as num?) ?? 0;
-          final pb = (b.$1['popularity_score_30d'] as num?) ?? 0;
-          final byScore = pb.compareTo(pa);
-          return byScore != 0 ? byScore : a.$2.compareTo(b.$2);
-        });
-        return [for (final f in found) f.$1];
-
       default:
         // Similar interest: everyone who shares one, most shared first.
         await _scan(list, 1 << 30, _kMaxFullScan);
@@ -202,13 +169,24 @@ class ExploreRepository {
     }
   }
 
-  static double _distanceKm(double lat1, double lng1, double lat2, double lng2) {
-    const r = 6371.0;
-    double rad(double d) => d * math.pi / 180;
-    final dLat = rad(lat2 - lat1);
-    final dLng = rad(lng2 - lng1);
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.sin(dLng / 2) * math.sin(dLng / 2);
-    return 2 * r * math.asin(math.sqrt(a));
+  /// Everyone within Advanced Search's distance of the viewer who matches its
+  /// other options, nearest first (model/explore_rules.dart nearestWithin).
+  /// The area query is the geohash one on `geography`; the web runs the same
+  /// on its top-level `geohash`.
+  Future<List<Map<String, dynamic>>> _readWithinDistance(ExploreList list) async {
+    final ctx = list.ctx;
+    final docs = await _geo
+        .collection(collectionRef: _users)
+        .withinAsSingleStreamSubscription(
+          center: _geo.point(latitude: ctx.latitude!, longitude: ctx.longitude!),
+          radius: list.advanced.distanceKm!.toDouble(),
+          field: 'geography',
+          strictMode: true,
+        )
+        .first;
+    return nearestWithin(ctx, list.advanced, [
+      for (final d in docs)
+        if (d.data() case final Map<String, dynamic> data) data,
+    ]);
   }
 }

@@ -9,6 +9,7 @@ import 'package:whossy_app/feature/home/home_wrapper.dart';
 import 'package:whossy_app/feature/home/preferences/model/other_preferences.dart';
 
 import '../../../../../../common/utils/services/services.dart';
+import '../../../../../../common/utils/units.dart';
 import '../../../../../../constants/index.dart';
 import '../../../../edit_profile/model/core_profile.dart';
 import '../../../../preferences/model/core_preferences.dart';
@@ -120,7 +121,12 @@ class SwipeAndMatchNotifier with ChangeNotifier {
         blockedIds: _profileData?.blockedIds ?? [],
         longitude: _profileData?.longitude,
         latitude: _profileData?.latitude,
-        radiusMiles: _otherPreferences?.distance,
+        // filters/{uid} first, then the profile, then the default.
+        radiusKm: _otherPreferences?.radiusKm ??
+            distanceKmFromFields(
+              _profileData?.distanceKm,
+              _profileData?.distance,
+            ),
         preferences: _otherPreferences,
         corePreferences: _corePreferences,
         interests: _profileData?.interests ?? [],

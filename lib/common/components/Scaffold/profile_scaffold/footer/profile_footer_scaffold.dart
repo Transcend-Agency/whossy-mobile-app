@@ -109,10 +109,7 @@ class ProfileFooterScaffold extends StatelessWidget {
                       builder: (_, location, __) {
                         if (location == null) return const SizedBox.shrink();
 
-                        // C3: this computed real kilometres but labelled them
-                        // "mi" — miles is the unit shown everywhere else
-                        // (sliders, preferences), so convert rather than
-                        // relabel.
+                        // Kilometres, as everywhere else in the app.
                         final distanceKm = Geolocator.distanceBetween(
                               location.latitude,
                               location.longitude,
@@ -120,10 +117,9 @@ class ProfileFooterScaffold extends StatelessWidget {
                               data.location!.longitude,
                             ) /
                             1000;
-                        final distanceMiles = kmToMiles(distanceKm);
 
                         return Text(
-                          "  ~ ${distanceMiles.formatDistance()} mi away",
+                          "  ~ ${formatKm(distanceKm)} away",
                           style: TextStyles.prefText.copyWith(
                             color: Colors.white,
                             fontSize: AppUtils.scale(9.5.sp) ?? 12.sp,
