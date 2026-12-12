@@ -17,6 +17,7 @@ import 'tabs/_.dart';
 import 'tabs/explore/data/state/scroll_visibility_notifier.dart';
 import 'tabs/matching/data/state/location_permission_stream.dart';
 import 'widgets/account_gate.dart';
+import 'widgets/residence_prompt.dart';
 import 'widgets/verification_status_banner.dart';
 
 @RoutePage()
@@ -84,6 +85,8 @@ class _HomeWrapperState extends State<HomeWrapper> {
       context.read<ChatsNotifier>().checkOpenedState();
       _userService.updateUserStatus(true);
       _userRepository.addUserToken();
+      // People who signed up before state was asked for add it here.
+      maybeAskForResidence(context);
     });
 
     _requestLocationPermission();
