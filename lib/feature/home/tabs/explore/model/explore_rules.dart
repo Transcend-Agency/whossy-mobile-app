@@ -205,7 +205,10 @@ class AdvancedOptions {
       relationshipPreference:
           _intOrNull(d['relationship_preference']) ?? _intOrNull(d['preference']),
       countryCode: _textOrNull(d['country_code']),
-      stateCode: _textOrNull(d['state_code']),
+      // A state means nothing without its country (same as the web).
+      stateCode: _textOrNull(d['country_code']) == null
+          ? null
+          : _textOrNull(d['state_code']),
       distanceKm: _distanceKmOrNull(d['distance_km']),
       smoke: _intOrNull(d['smoke']),
       drink: _intOrNull(d['drink']),
@@ -383,7 +386,7 @@ List<Map<String, dynamic>> sortBySharedInterests(
 /// Distance in km between two points, the way the web app measures it
 /// (geofire-common's distanceBetween: haversine, mean Earth radius).
 double distanceKmBetween(double lat1, double lng1, double lat2, double lng2) {
-  const earthRadiusKm = 6371.0088;
+  const earthRadiusKm = 6371.0;
   double rad(double d) => d * math.pi / 180;
   final dLat = rad(lat2 - lat1);
   final dLng = rad(lng2 - lng1);
@@ -425,7 +428,8 @@ List<Map<String, dynamic>> nearestWithin(
         advanced: advanced, now: now)) {
       continue;
     }
-    if (!seen.add(c['uid'] as String)) continue;
+    final uid = c['uid'];
+    if (uid is! String || !seen.add(uid)) continue;
     found.add((c, km, _dateOrNull(c['created_at'])));
   }
   found.sort((a, b) {

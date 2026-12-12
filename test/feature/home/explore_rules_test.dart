@@ -170,6 +170,7 @@ void main() {
       expect(o.toDoc(), containsPair('state_code', 'LA'));
       expect(o.toDoc(), containsPair('distance_km', 50));
       expect(AdvancedOptions.fromDoc({'state_code': '  '}).stateCode, isNull);
+      expect(AdvancedOptions.fromDoc({'state_code': 'LA'}).stateCode, isNull);
       expect(const AdvancedOptions(distanceKm: 1).isEmpty, isFalse);
       expect(const AdvancedOptions(stateCode: 'LA').isEmpty, isFalse);
       for (final bad in [0, 301, 12.5, '50', null]) {

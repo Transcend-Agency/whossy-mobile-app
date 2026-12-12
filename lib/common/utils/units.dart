@@ -59,4 +59,6 @@ double sliderValueForKm(int km) =>
     km.clamp(0, kMaxDistanceKm).toDouble();
 
 /// How far away someone is, for their profile: "3.2 km".
-String formatKm(double km) => '${km.toStringAsFixed(1)} km';
+/// One decimal under 10 km, whole km from 10 up, as on the web.
+String formatKm(double km) =>
+    km < 10 ? '${km.toStringAsFixed(1)} km' : '${km.round()} km';

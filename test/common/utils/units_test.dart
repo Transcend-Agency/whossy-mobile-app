@@ -59,7 +59,8 @@ void main() {
 
   test('profiles show km with one decimal', () {
     expect(formatKm(3.24), '3.2 km');
-    expect(formatKm(152), '152.0 km');
+    expect(formatKm(42.6), '43 km');
+    expect(formatKm(152), '152 km');
     expect(milesToKm(50), closeTo(80.47, 0.01));
   });
 }
