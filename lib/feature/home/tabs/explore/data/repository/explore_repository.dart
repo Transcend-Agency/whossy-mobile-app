@@ -74,11 +74,23 @@ class ExploreRepository {
       hiddenIds: hiddenIds,
     );
     final advanced = AdvancedOptions.fromDoc(results[2].data());
-    final list = ExploreList._(filter, ctx, advanced, emptyReasonFor(filter, ctx));
+    final list = ExploreList._(
+      filter,
+      ctx,
+      advanced,
+      emptyReasonFor(filter, ctx, advanced: advanced),
+    );
 
     if (list.emptyReason != null) {
       list._done = true;
       return (list, <Map<String, dynamic>>[]);
+    }
+
+    // Advanced Search with Distance: everyone in the area, nearest first.
+    if (filter == ExploreFilter.advancedSearch && advanced.distanceKm != null) {
+      list._buffer.addAll(await _readWithinDistance(list));
+      list._done = true;
+      return (list, await nextPage(list));
     }
 
     switch (filter) {
@@ -200,6 +212,27 @@ class ExploreRepository {
         list._buffer.clear();
         return sortBySharedInterests(list.ctx, all);
     }
+  }
+
+  /// Everyone within Advanced Search's distance of the viewer who matches its
+  /// other options, nearest first (model/explore_rules.dart nearestWithin).
+  /// The area query is the geohash one on `geography`; the web runs the same
+  /// on its top-level `geohash`.
+  Future<List<Map<String, dynamic>>> _readWithinDistance(ExploreList list) async {
+    final ctx = list.ctx;
+    final docs = await _geo
+        .collection(collectionRef: _users)
+        .withinAsSingleStreamSubscription(
+          center: _geo.point(latitude: ctx.latitude!, longitude: ctx.longitude!),
+          radius: list.advanced.distanceKm!.toDouble(),
+          field: 'geography',
+          strictMode: true,
+        )
+        .first;
+    return nearestWithin(ctx, list.advanced, [
+      for (final d in docs)
+        if (d.data() case final Map<String, dynamic> data) data,
+    ]);
   }
 
   static double _distanceKm(double lat1, double lng1, double lat2, double lng2) {

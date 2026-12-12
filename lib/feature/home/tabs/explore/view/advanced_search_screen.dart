@@ -7,16 +7,18 @@ import 'package:whossy_app/common/components/components.dart';
 
 import '../../../../../common/styles/text_style.dart';
 import '../../../../../common/utils/residence.dart';
+import '../../../../../common/utils/units.dart';
 import '../../../../../common/utils/utils.dart';
 import '../../../../../constants/index.dart';
 import '../../../../../provider/provider.dart';
 import '../../../preferences/view/widgets/_.dart';
 import '../model/explore_rules.dart';
+import 'widgets/distance_sheet.dart';
 
 typedef _Notifier = AdvancedSearchNotifier;
 
-/// Advanced Search: the same seven options as the web app, each starting at
-/// "Any". Saving shows the results in Explore.
+/// Advanced Search: the same options as the web app, each starting at "Any".
+/// Saving shows the results in Explore.
 @RoutePage()
 class AdvancedSearchScreen extends StatefulWidget {
   const AdvancedSearchScreen({super.key});
@@ -179,6 +181,31 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                       countryListTheme: AppTheme().countryListTheme(),
                       onSelect: (c) => search.update(countryCode: c.countryCode),
                     ),
+                  ),
+                  // Only once a country with states is chosen.
+                  if (countryHasStates(o.countryCode))
+                    PreferenceTile(
+                      text: 'State they live in',
+                      trailing: stateName(o.countryCode, o.stateCode) ?? 'Any',
+                      onClear: o.stateCode == null ? null : () => search.update(stateCode: null),
+                      onTap: () async {
+                        final picked = await showStateSheet(
+                          context: context,
+                          countryCode: o.countryCode!,
+                          selected: o.stateCode,
+                          title: 'State they live in',
+                        );
+                        if (picked != null) search.update(stateCode: picked.code);
+                      },
+                    ),
+                  PreferenceTile(
+                    text: 'Distance',
+                    trailing: o.distanceKm == null ? 'Any' : withinLabel(o.distanceKm!.toDouble()),
+                    onClear: o.distanceKm == null ? null : () => search.update(distanceKm: null),
+                    onTap: () async {
+                      final km = await showDistanceSheet(context: context, km: o.distanceKm);
+                      if (km != null) search.update(distanceKm: km);
+                    },
                   ),
                   PreferenceTile(
                     text: 'Smoking',

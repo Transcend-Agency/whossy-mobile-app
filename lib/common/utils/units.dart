@@ -49,6 +49,11 @@ int sliderKm(double value) => math.max(1, value.round());
 String sliderKmLabel(double value) =>
     value.round() < 1 ? 'Under 1 km' : '${value.round()} km';
 
+/// Advanced Search's Distance, in its row and at the top of its sheet:
+/// "Under 1 km" at 0, otherwise "Within 50 km". Same as the web's withinLabel.
+String withinLabel(double km) =>
+    km < 1 ? 'Under 1 km' : 'Within ${km.round()} km';
+
 /// Where a saved distance puts a slider.
 double sliderValueForKm(int km) =>
     km.clamp(0, kMaxDistanceKm).toDouble();

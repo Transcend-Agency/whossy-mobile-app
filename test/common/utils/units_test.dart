@@ -45,6 +45,12 @@ void main() {
       expect(sliderKm(300), 300);
     });
 
+    test("Advanced Search's label: Under 1 km, else Within N km", () {
+      expect(withinLabel(0), 'Under 1 km');
+      expect(withinLabel(1), 'Within 1 km');
+      expect(withinLabel(50), 'Within 50 km');
+    });
+
     test('a saved distance past the end sits at the end', () {
       expect(sliderValueForKm(500), 300);
       expect(sliderValueForKm(80), 80);
