@@ -25,6 +25,8 @@ CoreProfile _$CoreProfileFromJson(Map<String, dynamic> json) => CoreProfile(
       countryOfOrigin: json['country_of_origin'] as String?,
       countryOfResidence: json['country_of_residence'] as String?,
       stateOfResidence: json['state_of_residence'] as String?,
+      distance: (json['distance'] as num?)?.toInt(),
+      distanceKm: (json['distance_km'] as num?)?.toInt(),
       isPremium: json['is_premium'] as bool?,
       isApproved: json['is_approved'] as bool?,
       blockedIds: (json['blockedIds'] as List<dynamic>?)

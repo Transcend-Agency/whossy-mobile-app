@@ -8,7 +8,6 @@ import 'package:rxdart/rxdart.dart';
 
 import '../../../../../../common/utils/units.dart';
 import '../../../../../../common/utils/utils.dart';
-import '../../../../../../constants/discovery_constants.dart';
 import '../../../../preferences/model/core_preferences.dart';
 import '../../../../preferences/model/other_preferences.dart';
 import '../../model/user_profile.dart';
@@ -35,7 +34,7 @@ class MatchRepository {
 
   /// Nearby first, then everyone (same order as the web swipe deck).
   ///
-  /// 1. Everyone within the viewer's search radius ([radiusMiles], the
+  /// 1. Everyone within the viewer's search radius ([radiusKm], the
   ///    Distance Radius preference) who passes the same filters, nearest
   ///    first.
   /// 2. Then everyone else, from the normal paged query, nearer first
@@ -47,7 +46,7 @@ class MatchRepository {
   Stream<List<UserProfile>> fetchProfilesStream({
     double? longitude,
     double? latitude,
-    int? radiusMiles,
+    int? radiusKm,
     required List<String> blockedIds,
     OtherPreferences? preferences,
     CorePreferences? corePreferences,
@@ -129,9 +128,7 @@ class MatchRepository {
                     latitude: latitude,
                     longitude: longitude,
                   ),
-                  radius: milesToKm(
-                    (radiusMiles ?? kDefaultDiscoveryRadiusMiles).toDouble(),
-                  ),
+                  radius: (radiusKm ?? kDefaultDistanceKm).toDouble(),
                   field: 'geography',
                   strictMode: true,
                 )

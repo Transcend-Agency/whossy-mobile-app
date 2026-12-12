@@ -24,6 +24,7 @@ class PreferenceRepository {
         final filtersData = {
           'meet': data['meet'],
           'distance': data['distance'],
+          'distance_km': data['distance_km'],
           'outreach': true,
           'has_bio': false,
           // No age_range: the age filter starts off. It used to be set to

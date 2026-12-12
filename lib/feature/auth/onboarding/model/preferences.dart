@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:json_annotation/json_annotation.dart';
 
+import '../../../../common/utils/units.dart';
 import '../../../../common/utils/utils.dart';
 import '../../../home/tabs/matching/model/profile_data.dart';
 import 'verification_challenge.dart';
@@ -21,8 +22,15 @@ class Preferences implements ProfileData {
 
   // Match-related preferences
   int? meet;
+
+  /// The swipe deck's distance in whole miles, for app versions already
+  /// released. Set together with [distanceKm] (see units.dart).
   @JsonKey(name: 'distance')
   int? search;
+
+  /// The swipe deck's distance in km.
+  @JsonKey(name: 'distance_km')
+  int? distanceKm;
 
   // Core preferences (with JSON serialization)
   @JsonKey(
@@ -81,6 +89,7 @@ class Preferences implements ProfileData {
     this.meet,
     this.dateOfBirth,
     this.search,
+    this.distanceKm,
     this.ticks,
     this.smoker,
     this.drink,
