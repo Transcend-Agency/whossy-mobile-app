@@ -55,6 +55,11 @@ class CoreProfile {
   @JsonKey(name: 'country_of_residence')
   String? countryOfResidence;
 
+  /// The state they live in, as its code for [countryOfResidence]. Saved
+  /// together with the country on the same tile.
+  @JsonKey(name: 'state_of_residence')
+  String? stateOfResidence;
+
   @JsonKey(name: "is_premium")
   bool? isPremium;
 
@@ -142,6 +147,7 @@ class CoreProfile {
     this.height,
     this.countryOfOrigin,
     this.countryOfResidence,
+    this.stateOfResidence,
     this.isPremium,
     this.isApproved,
     this.blockedIds,

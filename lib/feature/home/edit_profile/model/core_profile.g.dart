@@ -24,6 +24,7 @@ CoreProfile _$CoreProfileFromJson(Map<String, dynamic> json) => CoreProfile(
       height: (json['height'] as num?)?.toDouble(),
       countryOfOrigin: json['country_of_origin'] as String?,
       countryOfResidence: json['country_of_residence'] as String?,
+      stateOfResidence: json['state_of_residence'] as String?,
       isPremium: json['is_premium'] as bool?,
       isApproved: json['is_approved'] as bool?,
       blockedIds: (json['blockedIds'] as List<dynamic>?)
@@ -65,6 +66,8 @@ Map<String, dynamic> _$CoreProfileToJson(CoreProfile instance) =>
         'country_of_origin': value,
       if (instance.countryOfResidence case final value?)
         'country_of_residence': value,
+      if (instance.stateOfResidence case final value?)
+        'state_of_residence': value,
       if (instance.isPremium case final value?) 'is_premium': value,
       if (instance.isApproved case final value?) 'is_approved': value,
       if (instance.isBanned case final value?) 'is_banned': value,

@@ -33,6 +33,12 @@ class AppUser {
   @JsonKey(name: 'country_of_residence')
   final String? countryOfResidence;
 
+  /// The state or region they live in, as its code from
+  /// assets/data/states.json for [countryOfResidence] (e.g. "LA" in "NG").
+  /// Null when unset, or when the country has no states.
+  @JsonKey(name: 'state_of_residence')
+  final String? stateOfResidence;
+
   @JsonKey(name: 'auth_provider')
   final AuthMethod? authProvider;
 
@@ -136,6 +142,7 @@ class AppUser {
     this.phoneNumber,
     this.countryOfOrigin,
     this.countryOfResidence,
+    this.stateOfResidence,
     this.authProvider,
     this.weight,
     this.height,
@@ -187,8 +194,11 @@ class AppUser {
         'gender': gender,
         'phone_number': phoneNumber,
         if (countryOfOrigin != null) 'country_of_origin': countryOfOrigin,
-        if (countryOfResidence != null)
+        if (countryOfResidence != null) ...{
           'country_of_residence': countryOfResidence,
+          // Saved with the country, so a country without states clears it.
+          'state_of_residence': stateOfResidence,
+        },
         'has_completed_account_creation': hasCompletedAccountCreation,
       };
 
