@@ -9,6 +9,7 @@ import 'package:whossy_app/common/utils/router/router.gr.dart';
 import 'package:whossy_app/feature/auth/sign_up/data/state/sign_up_notifier.dart';
 
 import '../../../../common/styles/text_style.dart';
+import '../../../../common/utils/residence.dart';
 import '../../../../common/utils/utils.dart';
 import '../../../../constants/index.dart';
 import '../data/repository/user_repository.dart';
@@ -27,6 +28,10 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
 
   Country? country;
   Country? origin;
+
+  /// The state they live in, a code from [origin]'s states. Null until
+  /// picked, and always null for a country without states.
+  String? stateCode;
   bool isLoading = false;
   bool _pickedCountry = false;
 
@@ -35,18 +40,22 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
 
   // Controllers
   final countryController = TextEditingController();
+  final stateController = TextEditingController();
   final phoneController = TextEditingController();
 
   // Form keys
   final formKey2 = GlobalKey<FormState>();
   final formKey3 = GlobalKey<FormState>();
+  final formKey4 = GlobalKey<FormState>();
 
   // Shake state keys
   final shakeState2 = GlobalKey<ShakeState>();
   final shakeState3 = GlobalKey<ShakeState>();
+  final shakeState4 = GlobalKey<ShakeState>();
 
   // Focus nodes
   final countryFocusNode = FocusNode();
+  final stateFocusNode = FocusNode();
   final phoneFocusNode = FocusNode();
 
   void updateCountry(Country c) {
@@ -61,12 +70,37 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
   }
 
   /// Where they live: picked from the list, saved as its two-letter code.
+  /// A new country clears the state; a country with only one is filled in.
   void updateResidence(Country c) {
+    if (origin?.countryCode == c.countryCode) return;
+    final only = onlyStateOf(c.countryCode);
     setState(() {
       origin = c;
       countryController.text = c.name;
+      stateCode = only;
+      stateController.text = stateName(c.countryCode, only) ?? '';
     });
     formKey3.currentState?.validate();
+  }
+
+  /// Asked whenever the country has more than one state to choose from.
+  bool get _asksForState =>
+      origin != null && statesFor(origin!.countryCode).length > 1;
+
+  Future<void> pickState() async {
+    final country = origin?.countryCode;
+    if (country == null) return;
+    final picked = await showStateSheet(
+      context: context,
+      countryCode: country,
+      selected: stateCode,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      stateCode = picked.code;
+      stateController.text = picked.name;
+    });
+    formKey4.currentState?.validate();
   }
 
   /// Switches to the country a number is written for, such as `+234…`, and
@@ -134,14 +168,17 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
   void validate() {
     final isPhoneValid = formKey2.currentState?.validate() ?? false;
     final isCountryValid = formKey3.currentState?.validate() ?? false;
+    // Hidden when the country has no states to choose from.
+    final isStateValid = formKey4.currentState?.validate() ?? true;
 
-    if (isPhoneValid && isCountryValid) {
+    if (isPhoneValid && isCountryValid && isStateValid) {
       setValues();
       return;
     }
 
     if (!isPhoneValid) shakeState2.currentState?.shake();
     if (!isCountryValid) shakeState3.currentState?.shake();
+    if (!isStateValid) shakeState4.currentState?.shake();
   }
 
   // Save the values to the authentication provider and proceed
@@ -151,6 +188,7 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
     signUpProvider.updateAppUser(
       phoneNumber: phone,
       countryOfResidence: origin?.countryCode,
+      stateOfResidence: stateCode,
     );
 
     Nav.push(context, const SignUpGenderRoute());
@@ -177,10 +215,12 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
   @override
   void dispose() {
     countryController.dispose();
+    stateController.dispose();
     phoneController.dispose();
 
     // Dispose focus nodes
     countryFocusNode.dispose();
+    stateFocusNode.dispose();
     phoneFocusNode.dispose();
 
     // Dispose form keys and shake states if necessary
@@ -320,6 +360,41 @@ class _SignUpPhoneScreenState extends State<SignUpPhoneScreen> {
               ),
             ),
           ),
+          if (_asksForState) ...[
+            addHeight(12),
+            Padding(
+              padding: EdgeInsets.only(bottom: 6.h),
+              child: Text(
+                "Which state or region?",
+                style: TextStyles.fieldHeader,
+              ),
+            ),
+            Form(
+              key: formKey4,
+              child: Shake(
+                key: shakeState4,
+                child: AppTextField(
+                  focusNode: stateFocusNode,
+                  textController: stateController,
+                  hintText: "Choose your state or region",
+                  // Picked from the list only, so it's always a real state.
+                  readOnly: true,
+                  onTap: pickState,
+                  suffixIcon: GestureDetector(
+                    onTap: pickState,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: dropDownIcon(),
+                    ),
+                  ),
+                  onFieldSubmitted: (_) => validate(),
+                  validation: (_) => stateCode == null
+                      ? 'Choose your state or region'
+                      : null,
+                ),
+              ),
+            ),
+          ],
           const Spacer(),
           Padding(
             padding: const EdgeInsets.only(bottom: 20),
