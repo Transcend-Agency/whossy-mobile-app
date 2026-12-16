@@ -11,6 +11,7 @@ import '../../../../constants/index.dart';
 import '../../../../provider/provider.dart';
 import '../model/selected_data.dart';
 import 'index.dart';
+import 'residence_gate.dart';
 
 @RoutePage()
 class Wrapper extends StatefulWidget {
@@ -160,6 +161,10 @@ class _WrapperState extends State<Wrapper> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    return ResidenceGate(child: _steps());
+  }
+
+  Widget _steps() {
     return AppScaffold(
       body: Stack(
         children: [
