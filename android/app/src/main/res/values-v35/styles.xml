@@ -2,5 +2,8 @@
 <resources>
     <style name="Ucrop.CropTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+        <!-- Android 16+ ignores the opt-out above, which left the confirm tick
+             under the status bar where it can't be tapped. -->
+        <item name="android:fitsSystemWindows">true</item>
     </style>
 </resources>
