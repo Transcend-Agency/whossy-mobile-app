@@ -6,8 +6,23 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../common/utils/residence.dart';
 import '../../../common/utils/router/router.dart';
 import '../../../common/utils/router/router.gr.dart';
+import '../../auth/onboarding/view/residence_gate.dart';
+
+/// What an account still has to add before the home screen is usable.
+enum MissingFromAccount { residence, photos }
+
+/// The first thing [user] (users/{uid}) has to add, or null when nothing is
+/// missing. Someone still in onboarding is asked there instead.
+MissingFromAccount? missingFromAccount(Map<String, dynamic> user) {
+  if (user['has_completed_onboarding'] != true) return null;
+  if (needsResidence(user)) return MissingFromAccount.residence;
+  final photos = (user['photos'] as List?)?.length ?? 0;
+  if (photos < AccountGate.minPhotos) return MissingFromAccount.photos;
+  return null;
+}
 
 /// Things that must be true before the home screen is usable.
 ///
@@ -15,13 +30,18 @@ import '../../../common/utils/router/router.gr.dart';
 ///    keeps making writes that newer security rules reject, and fails in
 ///    ways the user cannot make sense of. `config/app` holds the minimum
 ///    build number per platform; with no such document nobody is blocked.
+///  - The country and state are set. People who signed up before state was
+///    asked for add it here; it can't be put off.
 ///  - The profile has at least two photos. Accounts created before that was
 ///    enforced can be short; they are stopped here and sent to add them,
 ///    rather than left to discover it from failed actions.
 class AccountGate extends StatefulWidget {
-  const AccountGate({super.key, required this.child});
+  const AccountGate({super.key, required this.child, this.onOpen});
 
   final Widget child;
+
+  /// Called once, when the profile has loaded and nothing is in the way.
+  final VoidCallback? onOpen;
 
   static const minPhotos = 2;
 
@@ -32,6 +52,15 @@ class AccountGate extends StatefulWidget {
 class _AccountGateState extends State<AccountGate> {
   final _firestore = FirebaseFirestore.instance;
   int? _build;
+  bool _opened = false;
+
+  void _open() {
+    if (_opened) return;
+    _opened = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onOpen?.call();
+    });
+  }
 
   @override
   void initState() {
@@ -59,12 +88,28 @@ class _AccountGateState extends State<AccountGate> {
             // Nothing is hidden until the profile has actually loaded.
             if (data == null) return widget.child;
 
-            final photos = (data['photos'] as List?)?.length ?? 0;
-            final onboarded = data['has_completed_onboarding'] == true;
-            if (!onboarded || photos >= AccountGate.minPhotos) {
-              return widget.child;
+            switch (missingFromAccount(data)) {
+              case null:
+                // Until then only part of the profile may have loaded.
+                if (data['has_completed_onboarding'] == true) _open();
+                return widget.child;
+              case MissingFromAccount.residence:
+                return ResidenceStep(
+                  country: data['country_of_residence'] as String?,
+                  state: data['state_of_residence'] as String?,
+                  onSave: (country, state) =>
+                      _firestore.collection('users').doc(uid).update({
+                    'country_of_residence': country,
+                    'state_of_residence': state,
+                  }),
+                  // The save comes back through this stream, which opens home.
+                  onSaved: () {},
+                );
+              case MissingFromAccount.photos:
+                break;
             }
 
+            final photos = (data['photos'] as List?)?.length ?? 0;
             final missing = AccountGate.minPhotos - photos;
             return _Blocker(
               title: 'Add $missing more photo${missing == 1 ? '' : 's'}',

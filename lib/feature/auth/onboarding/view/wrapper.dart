@@ -11,6 +11,7 @@ import '../../../../constants/index.dart';
 import '../../../../provider/provider.dart';
 import '../model/selected_data.dart';
 import 'index.dart';
+import 'residence_gate.dart';
 
 @RoutePage()
 class Wrapper extends StatefulWidget {
@@ -46,13 +47,14 @@ class _WrapperState extends State<Wrapper> with SingleTickerProviderStateMixin {
       const AgeScreen(pageIndex: 2),
       const DistanceScreen(pageIndex: 3),
       const TickScreen(pageIndex: 4),
-      const DrinkScreen(pageIndex: 5),
-      const SmokerScreen(pageIndex: 6),
-      const PetsScreen(pageIndex: 7),
-      const BioScreen(pageIndex: 8),
-      const PictureScreen(pageIndex: 9),
-      const VerifyPhotoScreen(pageIndex: 10),
-      const TakeSelfieScreen(pageIndex: 11),
+      const MaritalStatusScreen(pageIndex: 5),
+      const DrinkScreen(pageIndex: 6),
+      const SmokerScreen(pageIndex: 7),
+      const PetsScreen(pageIndex: 8),
+      const BioScreen(pageIndex: 9),
+      const PictureScreen(pageIndex: 10),
+      const VerifyPhotoScreen(pageIndex: 11),
+      const TakeSelfieScreen(pageIndex: 12),
     ];
   }
 
@@ -160,6 +162,10 @@ class _WrapperState extends State<Wrapper> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    return ResidenceGate(child: _steps());
+  }
+
+  Widget _steps() {
     return AppScaffold(
       body: Stack(
         children: [
