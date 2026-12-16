@@ -15,6 +15,14 @@ class Options {
       text: MaritalStatus.open.name,
       value: MaritalStatus.open,
     ),
+    Data(
+      text: MaritalStatus.divorced.name,
+      value: MaritalStatus.divorced,
+    ),
+    Data(
+      text: MaritalStatus.widowed.name,
+      value: MaritalStatus.widowed,
+    ),
   ];
 
   static final List<Data<PetOwner>> petOwnerOptions = [

@@ -217,10 +217,14 @@ enum Dietary implements GenericEnum {
   final String name;
 }
 
+/// Saved as its position here, and the web app's `marital_status` list has the
+/// same order. Only ever add to the end.
 enum MaritalStatus implements GenericEnum {
   single('Single'),
   taken('Taken'),
-  open('Open');
+  open('Open'),
+  divorced('Divorced'),
+  widowed('Widowed');
 
   const MaritalStatus(this.name);
 
