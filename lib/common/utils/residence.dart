@@ -82,6 +82,16 @@ bool isResidenceComplete(String? countryCode, String? stateCode) {
       stateName(countryCode, stateCode) != null;
 }
 
+/// Whether a saved user (users/{uid}) still has to say where they live.
+bool needsResidence(Map<String, dynamic>? user) {
+  final country = user?['country_of_residence'];
+  final state = user?['state_of_residence'];
+  return !isResidenceComplete(
+    country is String ? country : null,
+    state is String ? state : null,
+  );
+}
+
 /// Where someone lives, for display: "Lagos, Nigeria", the country alone when
 /// there's no valid state, or null when there's no country.
 String? residenceLabel(String? countryCode, String? stateCode) {

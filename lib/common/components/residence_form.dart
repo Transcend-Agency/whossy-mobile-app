@@ -8,7 +8,7 @@ import '../utils/utils.dart';
 import 'components.dart';
 
 /// The country (prefilled when set) and its state, both picked from lists.
-/// Both are required to save. With no [onLater] there is no way to put it off.
+/// Both are required to save.
 class ResidenceForm extends StatefulWidget {
   const ResidenceForm({
     super.key,
@@ -16,16 +16,12 @@ class ResidenceForm extends StatefulWidget {
     this.state,
     required this.onSave,
     required this.onSaved,
-    this.onLater,
-    this.saveText = 'Save',
   });
 
   final String? country;
   final String? state;
   final Future<void> Function(String country, String? state) onSave;
   final VoidCallback onSaved;
-  final VoidCallback? onLater;
-  final String saveText;
 
   @override
   State<ResidenceForm> createState() => _ResidenceFormState();
@@ -114,12 +110,6 @@ class _ResidenceFormState extends State<ResidenceForm> {
 
   @override
   Widget build(BuildContext context) {
-    final saveButton = AppButton(
-      onPress: save,
-      loading: saving,
-      text: widget.saveText,
-    );
-
     return Form(
       key: formKey,
       child: Column(
@@ -172,21 +162,7 @@ class _ResidenceFormState extends State<ResidenceForm> {
             ),
           ],
           addHeight(20),
-          if (widget.onLater == null)
-            saveButton
-          else
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedAppButton(
-                    onPress: saving ? null : widget.onLater,
-                    text: 'Later',
-                  ),
-                ),
-                addWidth(12),
-                Expanded(child: saveButton),
-              ],
-            ),
+          AppButton(onPress: save, loading: saving, text: 'Continue'),
         ],
       ),
     );

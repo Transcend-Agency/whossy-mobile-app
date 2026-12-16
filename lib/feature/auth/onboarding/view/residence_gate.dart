@@ -8,20 +8,10 @@ import '../../../../common/styles/component_style.dart';
 import '../../../../common/utils/residence.dart';
 import '../../../../common/utils/utils.dart';
 
-/// Whether onboarding has to stop and ask where someone lives. Sign-up asks
-/// for the country and state, but an account made before it did can still
-/// reach onboarding without them.
-bool needsResidence(Map<String, dynamic>? user) {
-  final country = user?['country_of_residence'];
-  final state = user?['state_of_residence'];
-  return !isResidenceComplete(
-    country is String ? country : null,
-    state is String ? state : null,
-  );
-}
-
 /// Shows [child] (the onboarding steps) only once the country and state are
 /// saved, asking for them first when they're missing. It can't be skipped.
+/// Sign-up asks for both, but an account made before it did can still reach
+/// onboarding without them.
 class ResidenceGate extends StatefulWidget {
   const ResidenceGate({super.key, required this.child});
 
@@ -83,7 +73,8 @@ class _ResidenceGateState extends State<ResidenceGate> {
   }
 }
 
-/// The screen [ResidenceGate] asks on.
+/// Asks where someone lives, with no way around it. Used here and by
+/// AccountGate, for people who finished onboarding before state was asked for.
 class ResidenceStep extends StatelessWidget {
   const ResidenceStep({
     super.key,
@@ -118,7 +109,6 @@ class ResidenceStep extends StatelessWidget {
             state: state,
             onSave: onSave,
             onSaved: onSaved,
-            saveText: 'Continue',
           ),
         ],
       ),
