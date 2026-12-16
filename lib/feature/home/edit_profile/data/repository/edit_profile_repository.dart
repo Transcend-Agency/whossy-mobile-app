@@ -28,7 +28,9 @@ class EditProfileRepository {
     required Map<String, dynamic> corePrefData,
     required bool updateUserDeletePic,
   }) async {
-    if (coreProfileData.isNotEmpty) {
+    // Either can change alone: marital status, education and the like are
+    // preferences, name and height are profile.
+    if (coreProfileData.isNotEmpty || corePrefData.isNotEmpty) {
       await _userRepository.setUserData(
         data: {
           ...coreProfileData,

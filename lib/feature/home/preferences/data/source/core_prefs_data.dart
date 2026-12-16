@@ -53,6 +53,6 @@ List<CorePreferencesData> corePrefsData = [
   ),
   CorePreferencesData<MaritalStatus>(
     header: 'Marital Status',
-    items: Options.maritalStatusOptions,
+    items: Options.maritalStatusSearchOptions,
   ),
 ];
