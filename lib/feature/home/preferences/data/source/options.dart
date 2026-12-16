@@ -2,6 +2,7 @@ import '../../../../../common/utils/utils.dart';
 import '../../model/generic_enum.dart';
 
 class Options {
+  /// What people can say about themselves.
   static final List<Data<MaritalStatus>> maritalStatusOptions = [
     Data(
       text: MaritalStatus.single.name,
@@ -23,6 +24,17 @@ class Options {
       text: MaritalStatus.widowed.name,
       value: MaritalStatus.widowed,
     ),
+    Data(
+      text: MaritalStatus.preferNotToSay.name,
+      value: MaritalStatus.preferNotToSay,
+    ),
+  ];
+
+  /// What people can look for in others: "Prefer not to say" isn't something
+  /// to search by.
+  static final List<Data<MaritalStatus>> maritalStatusSearchOptions = [
+    ...maritalStatusOptions
+        .where((o) => o.value != MaritalStatus.preferNotToSay),
   ];
 
   static final List<Data<PetOwner>> petOwnerOptions = [

@@ -8,16 +8,30 @@ void main() {
   test('marital status keeps its saved positions', () {
     expect(
       MaritalStatus.values.map((m) => m.name),
-      ['Single', 'Taken', 'Open', 'Divorced', 'Widowed'],
+      [
+        'Single',
+        'Taken',
+        'Open',
+        'Divorced',
+        'Widowed',
+        'Prefer not to say',
+      ],
     );
     expect(indexToMaritalStatus(3), MaritalStatus.divorced);
     expect(indexToMaritalStatus(4), MaritalStatus.widowed);
   });
 
-  test('every marital status can be picked', () {
+  test('every marital status can be picked for yourself', () {
     expect(
       Options.maritalStatusOptions.map((o) => o.value),
       MaritalStatus.values,
+    );
+  });
+
+  test('"Prefer not to say" is not something to look for in others', () {
+    expect(
+      Options.maritalStatusSearchOptions.map((o) => o.value),
+      MaritalStatus.values.where((m) => m != MaritalStatus.preferNotToSay),
     );
   });
 }

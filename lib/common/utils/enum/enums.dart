@@ -224,7 +224,8 @@ enum MaritalStatus implements GenericEnum {
   taken('Taken'),
   open('Open'),
   divorced('Divorced'),
-  widowed('Widowed');
+  widowed('Widowed'),
+  preferNotToSay('Prefer not to say');
 
   const MaritalStatus(this.name);
 
