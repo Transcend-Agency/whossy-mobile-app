@@ -37,7 +37,9 @@ enum CoreSettings implements GenericEnum {
   onlineStatus('Online Status', 'online_status',
       'Your online activity won’t be visible to others.'),
   readReceipts('Read Receipts', 'read_receipts',
-      'Matches won’t be able to see when you have read their messages and you won’t be able to see theirs.');
+      'Matches won’t be able to see when you have read their messages and you won’t be able to see theirs.'),
+  emailNotifications('Email Notifications', 'email_notifications',
+      'Emails when someone starts a chat with you, replies, or matches with you, plus a weekly summary of your likes.');
 
   const CoreSettings(this.name, this.key, this.subtitle);
 

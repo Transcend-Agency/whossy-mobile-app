@@ -15,10 +15,16 @@ class UserSettings {
   @JsonKey(name: 'read_receipts')
   bool? readReceipts;
 
+  /// Read by the server before every member email; off also stops the
+  /// weekly likes digest. Absent means on.
+  @JsonKey(name: 'email_notifications')
+  bool? emailNotifications;
+
   UserSettings({
     this.onlineStatus = true,
     this.publicSearch = true,
     this.readReceipts = true,
+    this.emailNotifications = true,
   });
 
   factory UserSettings.fromJson(Map<String, dynamic> json) =>
@@ -31,6 +37,7 @@ class UserSettings {
       CoreSettings.readReceipts: readReceipts,
       CoreSettings.publicSearch: publicSearch,
       CoreSettings.onlineStatus: onlineStatus,
+      CoreSettings.emailNotifications: emailNotifications,
     };
 
     return selectedValues[setting];
@@ -47,6 +54,9 @@ class UserSettings {
       case CoreSettings.onlineStatus:
         onlineStatus = newValue;
         break;
+      case CoreSettings.emailNotifications:
+        emailNotifications = newValue;
+        break;
     }
   }
 
@@ -57,12 +67,14 @@ class UserSettings {
     return other is UserSettings &&
         other.onlineStatus == onlineStatus &&
         other.publicSearch == publicSearch &&
-        other.readReceipts == readReceipts;
+        other.readReceipts == readReceipts &&
+        other.emailNotifications == emailNotifications;
   }
 
   @override
   int get hashCode {
-    return Object.hash(onlineStatus, publicSearch, readReceipts);
+    return Object.hash(
+        onlineStatus, publicSearch, readReceipts, emailNotifications);
   }
 
   @override
@@ -71,6 +83,7 @@ class UserSettings {
         '    onlineStatus: ${onlineStatus ?? "default (true)"},\n'
         '    publicSearch: ${publicSearch ?? "default (true)"},\n'
         '    readReceipts: ${readReceipts ?? "default (true)"},\n'
+        '    emailNotifications: ${emailNotifications ?? "default (true)"},\n'
         '  )';
   }
 }
