@@ -10,6 +10,9 @@ import 'common/utils/services/services.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // First, so the link that opened the app is not missed.
+  AppLinkService.instance.init();
+
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
