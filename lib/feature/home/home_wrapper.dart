@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:whossy_app/common/components/components.dart';
 
+import '../../common/utils/router/router.gr.dart' as routes;
 import '../../common/utils/services/services.dart';
 import '../../common/utils/utils.dart';
 import '../../provider/provider.dart';
@@ -84,9 +85,34 @@ class _HomeWrapperState extends State<HomeWrapper> {
       context.read<ChatsNotifier>().checkOpenedState();
       _userService.updateUserStatus(true);
       _userRepository.addUserToken();
+      _openPendingAppLink();
     });
+    AppLinkService.instance.pending.addListener(_openPendingAppLink);
 
     _requestLocationPermission();
+  }
+
+  @override
+  void dispose() {
+    AppLinkService.instance.pending.removeListener(_openPendingAppLink);
+    super.dispose();
+  }
+
+  /// Opens the screen a whossy.com link points at, such as an email's
+  /// "Open chat" button. Anything open on top of home, like a chat or the
+  /// settings, is closed first so the tab can be seen.
+  void _openPendingAppLink() {
+    if (!mounted) return;
+    final target = AppLinkService.instance.take();
+    if (target == null) return;
+
+    context.router.popUntilRouteWithName(routes.HomeWrapper.name);
+
+    final tab = target.tabIndex;
+    if (tab != null) context.read<TourNotifier>().setTab(tab, context);
+    if (target == AppLinkTarget.notifications) {
+      Nav.push(context, const routes.NotificationRoute());
+    }
   }
 
   /// Waits for home to open: the tour points at its tabs, and would cover

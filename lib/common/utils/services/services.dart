@@ -1,3 +1,4 @@
+export 'app_links/app_link_service.dart';
 export 'crashlytics/crashlytics_service.dart';
 export 'file/file_service.dart';
 export 'firebase/firebase_setup.dart';
