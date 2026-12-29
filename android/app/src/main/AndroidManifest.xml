@@ -37,6 +37,23 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+
+            <!-- whossy.com/dashboard links, such as the buttons in Whossy
+                 emails, open the app when it is installed. Android checks
+                 whossy.com/.well-known/assetlinks.json before it trusts this.
+                 The app_links package reads the link, so Flutter's own
+                 deep-link routing is turned off. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="whossy.com" />
+                <data android:pathPrefix="/dashboard" />
+            </intent-filter>
         </activity>
 
         <activity

@@ -73,6 +73,7 @@ dependencies:
       url: https://github.com/Transcend-Agency/GeoFlutterFire.git
       ref: 917f7d4d0ae3ad63134f7c945208d7c983c07301
   package_info_plus: ^8.3.0
+  app_links: ^7.2.2
 
 # Development Dependencies
 dev_dependencies:
